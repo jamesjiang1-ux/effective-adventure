@@ -1,6 +1,6 @@
 # 纺络手记
 
-[打开在线版](https://jamesjiang1-ux.github.io/effective-adventure/) · [钓点索引与手动打卡](https://jamesjiang1-ux.github.io/effective-adventure/fishing.html)
+[打开在线版](https://jamesjiang1-ux.github.io/effective-adventure/) · [夸克网盘下载离线版](https://pan.quark.cn/s/a3ba852f5b63) · [钓点索引与手动打卡](https://jamesjiang1-ux.github.io/effective-adventure/fishing.html)
 
 《空洞骑士：丝之歌》本体及《悲恸之海》的玩家自制图鉴与存档编辑器。
 
@@ -14,6 +14,8 @@
 
 旧版《纺络渔志》保留在首页底部的「钓点索引与手动打卡」。查看原有在线打卡记录时，请使用之前的浏览器和用户配置。在线版与离线版的打卡记录各自独立。
 
-下载[仓库压缩包](https://github.com/jamesjiang1-ux/effective-adventure/archive/refs/heads/main.zip)并解压，双击 `index.html` 打开新版，或双击 `fishing.html` 打开旧版。请将两个文件保留在同一目录。外部攻略链接和部分钓点地图需联网查看。
+从[夸克网盘](https://pan.quark.cn/s/a3ba852f5b63)下载 `纺络手记-离线版.zip`，完整解压，双击 `丝之歌-纺络手记.html` 即可打开新版。
+
+也可以下载[GitHub 仓库压缩包](https://github.com/jamesjiang1-ux/effective-adventure/archive/refs/heads/main.zip)，解压后双击 `index.html`。两种下载方式都附带旧版 `fishing.html`，请将两个网页保留在同一目录。外部攻略链接和部分钓点地图需联网查看。
 
 游戏图标及宣传图归 Team Cherry 所有。地图和图鉴的资料来源见网页底部「资料来源」。
