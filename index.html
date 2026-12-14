@@ -420,6 +420,19 @@ footer.wrap{flex-wrap:wrap;row-gap:12px}.footlinks{display:flex;align-items:cent
     const was=save.p;
     for(const k of Object.keys(next)) {
       if(same(was[k],next[k]))continue;
+      // A first equipped upgrade can create the save's first crest history.
+      if(k==='PreviousCrestID' && !fields.has(k)) {
+        const from=was.CurrentCrestID, to=next.CurrentCrestID;
+        const hunter=(from==='Hunter'||from==='Hunter_v2') && to==='Hunter_v3' && next[k]==='Hunter_v2';
+        const seafarer=from==='Seafarer' && to==='Seafarer_v2' && next[k]==='Seafarer';
+        const unlocked=id=>next.ToolEquips.savedData.some(r=>r.Name===id && r.Data?.IsUnlocked===true);
+        if((hunter||seafarer) && unlocked(from) && unlocked(next[k]) && unlocked(to)) {
+          const at=field(spans(text,0),'playerData')[1]-1;
+          check(text[at]==='}',malformed);
+          patches.push([at,at,',"PreviousCrestID":'+JSON.stringify(next[k])]);
+          continue;
+        }
+      }
       check(fields.has(k),'该存档缺少字段 '+k+'，已停止导出。');
       compare(was[k],next[k],...field(fields,k));
     }
