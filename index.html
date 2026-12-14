@@ -322,6 +322,33 @@ dialog.anglerDetail .qrow{margin:0 0 12px}
 }
 @media(max-width:395px){#desk .tabs img{display:none}#desk .tabs button{gap:0}.agBait{font-size:11px;padding:2px 5px}.agPeak{font-size:11px}}
 
+/* Hunter's Journal */
+.tile .journalAdjust{color:var(--dim);background:#152231;border-color:var(--line)}
+/* Keep the action next to a single search result, above the export bar. */
+.cards.journal .tile:only-child:has(.get){grid-column:1/-1;flex-direction:row;align-items:center}
+.cards.journal .tile:only-child:has(.get) .face{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;text-align:left;column-gap:17px;min-width:0;padding:14px 20px}
+.cards.journal .tile:only-child:has(.get) .illustration{grid-area:1/1/4/2;height:83px;margin:0}
+.cards.journal .tile:only-child:has(.get) img{width:82px;height:82px}
+.cards.journal .tile:only-child:has(.get) .meta{justify-content:flex-start;gap:15px}
+.cards.journal .tile:only-child:has(.get) .bar{margin-top:5px;max-width:320px}
+.cards.journal .tile:only-child .get{margin:0 20px 0 0;min-height:39px;padding-inline:20px}
+.journalDetail .modal-f{flex-wrap:wrap}
+.journalDetail .journalActions{display:flex;margin-left:auto;gap:8px}
+.detail .modal-f .journalActions .btn{margin:0}
+.journalDetail .journalHint{font-size:13px;color:var(--dim);margin-bottom:0}
+.journalDiff summary{cursor:pointer;padding:10px 3px;color:var(--gold);font-size:13px}
+.journalDiff>div{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:12px;border-bottom:1px solid var(--line);padding:9px 3px;font-size:13px;align-items:center}
+@media(max-width:520px){
+ .cards.journal .tile:only-child:has(.get) .face{grid-template-columns:50px minmax(0,1fr);padding:12px 10px;column-gap:10px}
+ .cards.journal .tile:only-child:has(.get) .illustration{height:54px}
+ .cards.journal .tile:only-child:has(.get) img{width:50px;height:50px}
+ .cards.journal .tile:only-child:has(.get) .meta{gap:6px;flex-wrap:wrap}
+ .cards.journal .tile:only-child .get{margin-right:10px;padding-inline:9px}
+ .journalDiff>div{gap:5px;font-size:12px}
+ .journalDetail .modal-f .btn{padding-inline:9px}
+ .journalDetail .modal-f{gap:6px;padding-inline:11px}
+ .journalDetail .journalActions{gap:6px}
+}
 </style></head><body><svg aria-hidden="true" style="display:none"><defs><symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6v15M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2Z"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2q-2 1.3-2 3m0 3h.01"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 15.5l5 5"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M19.5 10C19.5 15 12 22 12 22S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0ZM14.6 10a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0"/></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M9 3 2 6v15l7-3 6 3 7-3V3l-7 3-6-3Zm0 0v15m6-12v15"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M8 17H5a4 4 0 0 1 0-8 7 7 0 0 1 13.8-1A4.6 4.6 0 0 1 19 17h-3M12 21V10m-4 4 4-4 4 4"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v12q0 1-1 1H6q-1 0-1-1V4q0-1 1-1Zm8 0v6h5M9 13h6m-6 4h4"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h2m3 0h13M3 12h2m3 0h13M3 19h2m3 0h13"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7m-7-7v15"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10h.01"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2Zm1 0V7a5 5 0 0 1 10 0v3m-5 4v3"/></symbol><symbol id="i-lure" viewBox="0 0 24 24"><path d="M17 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M15 7v9a5 5 0 0 1-10 0v-5l4 4M13 10h4"/></symbol><symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9m-18 6h10m4 0h4m-18 6h3m4 0h11M8 4v4h4V4zM13 10v4h4v-4zM6 16v4h4v-4z"/></symbol><symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 3h-9q-2 0-2 2v14q0 2 2 2h9M9 12h12m-4-4 4 4-4 4"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6m-6-1a9 9 0 1 1 1 9"/></symbol><symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 3h7v7m0-7L10 14m1-10H5a2 2 0 0 0-2 2v13q0 2 2 2h13q2 0 2-2v-6"/></symbol><symbol id="i-tick" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12l3 3 5-6"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5V3H3v12h2"/></symbol><symbol id="i-net" viewBox="0 0 24 24"><path d="M4 7q8-7 16 0v7q-1 8-8 8t-8-8ZM4 7q8 6 16 0M5 15l5-5M8 20l11-11m-4 12 5-5M5 9l11 11m-2-10 6 6m-16 0 5 5"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1 1-5ZM14 6l4 4"/></symbol></defs></svg>
 <header><div class="wrap head"><button class="brand" data-a="home"><svg viewBox="0 0 52 50" height="45" width="47" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" aria-hidden="true"><path d="M26 4C28 11 40 15 35 27Q33 32 26 37Q19 32 17 27C12 15 24 11 26 4Z" stroke-width="1.8"/><path d="M25 33C22 29 20 24 26 14C32 24 30 29 27 33M20 40C4 33 4 16 11 9C9 16 10 20 12 23M32 40C48 33 48 16 41 9C43 16 42 20 40 23M19 35C12 32 6 31 3 24M33 35C40 32 46 31 49 24"/><path fill="currentColor" stroke="none" d="M26 39L29 43L26 48L23 43Z M26 20L28 25L26 30L24 25Z"/></svg><b>纺络手记<small>PHARLOOM</small></b></button><nav id="nav"></nav><div id="account"></div></div></header>
 <input id="file" hidden type="file" accept=".dat"><main class="wrap" id="app"></main>
@@ -1232,6 +1259,27 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
     const item = byId.get(id);
     return !!item && kills(p,id) >= item.target;
   }
+  // The game tracks visibility and research by count. HasBeenSeen is the read flag.
+  function changeOne(p,id,how,original) {
+    const item = byId.get(id);
+    if (!item || !list(p).includes(item)) throw Error('当前模式没有这条猎人日志。');
+    const records = p?.EnemyJournalKillData?.list;
+    if (!Array.isArray(records)) throw Error('请先载入存档。');
+    const index = records.findIndex(row=>row.Name===id);
+    const row = records[index];
+    if (how==='reset') {
+      if (!row) return;
+      // Remove only a temporary row added here. Preserve all original record metadata.
+      if (original && !original.EnemyJournalKillData.list.some(r=>r.Name===id)) records.splice(index,1);
+      else row.Record.Kills=0;
+    } else {
+      if (how!=='finish' && how!=='discover') throw Error('请选择日志操作。');
+      const target=how==='finish'?item.target:1;
+      if (row) row.Record.Kills=Math.max(row.Record.Kills,target);
+      else records.push({Name:id,Record:{Kills:target,HasBeenSeen:false}});
+    }
+    return p;
+  }
   // In place. Preserve read flags, excess kills, unknown entries and all quest fields.
   // requiredOnly follows the in-game count, including the special entry in Steel Soul.
   function complete(p,requiredOnly = false) {
@@ -1252,7 +1300,7 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
     }
     return p;
   }
-  root.Journal = {entries,list,kills,visible,done,complete};
+  root.Journal = {entries,list,kills,visible,done,changeOne,complete};
 })(globalThis);
 </script><script>
 'use strict';
@@ -1325,8 +1373,18 @@ function edits(a,b){
  }
  for(const id of ['UnlockedExtraBlueSlot','UnlockedExtraYellowSlot'])add(id.includes('Blue')?'额外蓝槽':'额外黄槽',+!!a[id],+!!b[id]);
  for(const x of Stats.abilities)add(x.name,!!a[x.id]?'已解锁':'未解锁',!!b[x.id]?'已解锁':'未解锁');
- const A=journalInfo(a),B=journalInfo(b);
- add('日志研究（含可选）',A.complete,B.complete);
+ // Compare individual entries even when the total number researched stays the same.
+ const journalChanges=[];
+ for(const t of Journal.list(b)){
+  const x=Journal.kills(a,t.id),y=Journal.kills(b,t.id);
+  if(x===y)continue;
+  const fmt=n=>n>=t.target?'已研究 '+n+'/'+t.target:n||t.alwaysVisible?'已发现 '+n+'/'+t.target:'未发现';
+  journalChanges.push(['日志 · '+t.name,fmt(x),fmt(y)]);
+ }
+ if(journalChanges.length>8){
+  const A=journalInfo(a),B=journalInfo(b);
+  list.push(['猎人日志 · '+journalChanges.length+' 条','已研究 '+A.complete,'已研究 '+B.complete,journalChanges]);
+ }else list.push(...journalChanges);
  let n=0;for(const t of DB.fish)if(inNet(a,t.id)!==inNet(b,t.id))n++;
  if(n>8)list.push(['水生虫 · '+n+' 种变动',netCount(a)+' 只',netCount(b)+' 只']);
  else for(const t of DB.fish)add(t.name,inNet(a,t.id),inNet(b,t.id));
@@ -1429,7 +1487,7 @@ function filterRow(t){
  const k=tab,x=k==='collect'?null:DB.book[t.id],text=[t.name,t.id,t.en,t.num&&num(t.num),t.area,t.spot,t.areaList?.join(' '),t.hint,x?.en,x?.area,x?.hint,x?.effect,t.id==='Compass'?'指南针':t.id==='Longneedle'?'长钉':''].join(' ').toLowerCase();
  const search=query.trim().toLowerCase();
  if(search&&!text.includes(search)&&!(k==='fish'&&Angler.search(t.num,search))&&!(k==='collect'&&[t.type,t.searchTerms,t.description].join(' ').toLowerCase().includes(search))){
-  const more=k==='journal'?DB.sightings[t.id]?.area:['tools','crests','frags'].includes(k)?DB.landmarks[t.id]?.map(m=>[m.area,m.hint,m.more?.text].join(' ')).join(' '):'';
+  const more=k==='journal'?[DB.sightings[t.id]?.area,t.id==='Shakra'?'地图姐 地图姊 地图师 制图师 扎克拉 莎克拉 夏克拉':''].join(' '):['tools','crests','frags'].includes(k)?DB.landmarks[t.id]?.map(m=>[m.area,m.hint,m.more?.text].join(' ')).join(' '):'';
   if(!more?.toLowerCase().includes(search))return false;
  }
  if(category!=='all'&&!(k==='journal'?(category==='dlc'?t.dlc:category==='required'?t.kind!=='optional':t.kind==='optional'):k==='fish'?Angler.hasBait(t,category):t.type===category))return false;
@@ -1447,6 +1505,7 @@ function filterRow(t){
 }
 function grantButton(key,t){
  if(!inEdit())return '';
+ if(key==='journal')return Journal.done(p,t.id)?B('调整进度','detail',t.id,'get journalAdjust'):B(I('check')+'完成此条',p?'journalFinish':'need',t.id,'get');
  if(key==='fish')return B('调整数量','detail',t.id,'get');
  if(key==='collect')return CollUI.button(t);
  if(!['tools','crests','abilities'].includes(key))return '';
@@ -2144,9 +2203,29 @@ function download(bytes,name){
 }
 function review(){
  if(!pending.length)return;
- const table=`<div class="changes"><div><b>修改项目</b><span>原值</span><strong>修改后</strong></div>${each(pending,([k,a,b])=>`<div><b>${esc(k)}</b><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`)}</div>`;
+ const rows=items=>each(items,([k,a,b,group])=>`<div><b>${esc(k)}</b><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`+(group?`<details class="journalDiff"><summary>查看逐条改动</summary>${rows(group)}</details>`:''));
+ const table=`<div class="changes"><div><b>修改项目</b><span>原值</span><strong>修改后</strong></div>${rows(pending)}</div>`;
  const note=sample?'示例仅供预览。导入自己的存档后可导出。':(Harbor.tested(p.version)?'':'版本 '+esc(p.version)+' 未实测，导出时将回读校验。')+'退出游戏并先备份原档。下载后请确认文件名与原存档槽位一致，再替换原文件。';
  show('核对修改 · '+pending.length+' 项',table+'<p>'+note+'</p>',sample?B('返回','close','','btn')+action('upload','','导入存档'):B('备份原档','backup','','btn')+action('save','',I('download')+'下载 '+esc(sourceName)),'review');
+}
+function journalControls(t){
+ if(!inEdit())return B('前往编辑器 '+I('right'),'jump','journal|'+t.id,'btn');
+ if(!p)return action('need','','导入存档');
+ const n=Journal.kills(p,t.id);
+ const reset=t.alwaysVisible?'清空次数':'设为未发现';
+ const extra=n?B(reset,'journalReset',t.id,'btn'):!t.alwaysVisible&&t.target>1?B('仅解锁','journalDiscover',t.id,'btn'):'';
+ return '<div class="journalActions">'+extra+(n<t.target?action('journalFinish',t.id,'完成此条'):'')+'</div>';
+}
+function changeJournal(id,how){
+ if(!p)return askUpload();
+ if(!inEdit()||tab!=='journal')return;
+ const t=getItem('journal',id);
+ if(!t)return;
+ const label=t.name+' · '+(how==='finish'?'已研究':how==='discover'?'已发现':t.alwaysVisible?'次数已清零':'已设为未发现');
+ const apply=()=>edit(q=>Journal.changeOne(q,t.id,how,state.p),label,true);
+ if(how!=='reset')return apply();
+ const note=t.alwaysVisible?'该条目始终可见。':'该条目将恢复为未发现。';
+ confirmBox('清空「'+esc(t.name)+'」的日志记录？','<p>仅将这条日志的 '+Journal.kills(p,t.id)+' 次记录清零。'+note+'不会重置战斗或任务。</p>','确认清空',apply);
 }
 function detail(k,id,step=0){
  const t=getItem(k,id);if(!t)return;
@@ -2163,6 +2242,11 @@ function detail(k,id,step=0){
  }else if(k==='journal'){
   const n=Journal.kills(p,t.id);
   body=`<h3>${t.kind==='optional'?'可选条目':t.kind==='steelSoulOnly'?'钢铁之魂限定':t.dlc?'悲恸之海':'常规条目'}</h3><p>${p?'已记录 '+n+' / '+t.target+'　·　还差 '+Math.max(0,t.target-n)+' 次':'研究目标　'+t.target+' 次'}</p>${p?progress(n,t.target):''}${sighting(t)}`;
+  ctrl=journalControls(t);
+  if(inEdit()&&p){
+   const info=t.id==='Shakra'?'只修改日志，不会重新开启第二幕的切磋。':t.alwaysVisible?'这条日志始终可见。':'';
+   if(info||!p.hasJournal)body+='<p class="journalHint">'+info+(p.hasJournal?'':'获得猎人日志后，游戏内才会显示记录。')+'</p>';
+  }
  }else if(k==='frags')body=mapSection(k,id,step)+(p?'<small class="basis">'+esc(label)+'　·　'+(t.scene?'场景拾取':t.flag==='CaravanTroupeLocation'?'车队团长对话':typeof p[t.flag]==='boolean'?'购买记录':'祈愿完成')+'</small>':'');
  else if(k==='collect'){
   body=CollUI.detailBody(t,label);
@@ -2179,6 +2263,7 @@ function detail(k,id,step=0){
  const title=(k==='frags'||k==='fish'?groupImg(k,t):'')+esc(name);
  show(title,hasMap||k==='fish'?body:`<div class="detail-art ${t.type||k}">${groupImg(k,t)}<span>${esc(label||t.en||x?.en||'')}</span></div>${body}`,ctrl,'detail');
  if(k==='fish')modal.classList.add('anglerDetail');
+ if(k==='journal')modal.classList.add('journalDetail');
  if(hasMap){modal.classList.add('located');mountMap()}
 }
 function handle(a,id){
@@ -2230,6 +2315,9 @@ function handle(a,id){
   else fn();break
  }
  case 'slots':edit(q=>Gear.slots(q),'已开满已有纹章及额外蓝黄插槽');break;
+ case 'journalFinish':changeJournal(id,'finish');break;
+ case 'journalDiscover':changeJournal(id,'discover');break;
+ case 'journalReset':changeJournal(id,'reset');break;
  case 'complete':
  if(!p)return askUpload();
  confirmBox('一键完成猎人日志',`<p>补齐 ${Journal.list(p).length} 条日志，保留超额记录。任务和奖励仍需自行领取。</p>${p.hasJournal?'':'<p>获得猎人日志后，游戏内才会显示这些记录。</p>'}`,'确认补齐',()=>edit(q=>Journal.complete(q),'猎人日志已补齐'));break;
