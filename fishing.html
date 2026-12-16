@@ -143,6 +143,38 @@ footer.wrap{margin-top:46px;display:flex;justify-content:space-between;align-ite
 @media(max-width:620px){.hero .meter{margin-top:48px}.hero .herotext{padding-top:30px}.shortcuts .chip{font-size:12px;gap:4px}.shortcuts .ico{width:15px}}
 </style>
 <style>/* 1.1.33404 collection and fishing panels */
+.strip.steelBar{margin-block:16px 0;border-color:#446c66;background:#162b30}
+.strip.steelBar.broken{border-color:#765f40;background:#2b2723}
+.steelBar>div,.netRow,.lureGroup,.lureItem{display:flex;align-items:center;gap:12px}
+.steelBar>div>.ico{height:22px;width:22px;color:#9ddace;flex-shrink:0}
+.steelBar.broken>div>.ico{color:var(--gold)}
+.steelBar small,.netEditor small,.netTip{display:block;color:#a9b8ca;line-height:1.6;font-size:13px}
+.strip.netEditor{display:block;padding:16px 20px}
+.netEditor .netRow{justify-content:space-between;gap:14px}
+.netEditor .netRow+.netRow{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.netEditor .netRow>.btn{min-width:199px;justify-content:center}
+.lureGroup{gap:clamp(16px,4vw,70px)}
+.lureItem{gap:7px;white-space:nowrap}
+.lureItem img{width:36px;height:39px;object-fit:contain}
+.lureItem:not(.ready) img{opacity:.63}
+.lureItem.ready{color:#f0f5fc}
+.lureItem.ready small{color:#91d6be}
+.lureItem small .ico{margin-right:3px;width:13px;height:13px;vertical-align:-2px}
+.netTip{margin-top:9px}
+.netTip .rodLink{color:var(--gold);font-size:inherit;padding:0 4px}
+.editorbox .actionbox .btn+.btn{margin-top:8px}
+@media(max-width:760px){
+ .strip.netEditor{padding:13px}
+ .netRow{flex-direction:column;align-items:stretch}
+ .lureGroup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .lureItem{justify-content:center;font-size:13px}
+ .lureItem small,.netTip{font-size:12px}
+}
+@media(max-width:440px){
+ .lureItem{flex-direction:column;text-align:center;gap:4px}
+ .lureItem img{height:34px}
+ .editorbox .actionbox .btn{white-space:normal}
+}
 #desk .tabs button{padding-inline:clamp(6px,1.05vw,20px)}
 [data-panel="collect"] .toolbar{flex-wrap:wrap;row-gap:13px}
 [data-panel="collect"] .filters{flex-wrap:wrap;gap:6px}
@@ -456,7 +488,8 @@ dialog.anglerDetail .qrow{margin:0 0 12px}
     const p = spans(text, field(top, 'playerData')[0]);
     function saved(key) { return field(spans(text, field(p,key)[0]),'savedData'); }
     const items = saved('Collectables'), ledger = saved('ReelbugsDeposited');
-    return {items, ledger, itemRows:spans(text,items[0]), ledgerRows:spans(text,ledger[0])};
+    return {items, ledger, lures:['hasLavaLure','HasLocketLure'].map(k=>field(p,k)),
+      itemRows:spans(text,items[0]), ledgerRows:spans(text,ledger[0])};
   }
   function parse(text, codes) {
     let data;
@@ -509,7 +542,7 @@ dialog.anglerDetail .qrow{margin:0 0 12px}
       lava: p.hasLavaLure, locket: p.HasLocketLure,
       key: p.BayMansionAttendantGaveKey === true,
       memento: p.BayMansionAttendantGaveMemento === true,
-      unlocked: tool?.IsUnlocked === true
+      unlocked: tool?.IsUnlocked === true && !tool.IsHidden
     };
     if (p.version !== testedVersion && p.version !== '1.1.33339')
       warnings.push('该版本未实测，已通过钓鱼数据检查。请先备份。');
@@ -530,14 +563,17 @@ dialog.anglerDetail .qrow{margin:0 0 12px}
     original.set(info, state);
     return info;
   }
-  function write(info, quantities, resetDeposited = false) {
+  function write(info, quantities, resetDeposited = false, unlockLures = false) {
     const state = original.get(info);
     check(state, '请重新读取存档后再导出。');
     const {codes, positions, unknownLedger, text, amounts, unknown} = state;
-    check(quantities && typeof quantities === 'object' && typeof resetDeposited === 'boolean', '鱼网设置无效。');
+    check(quantities && typeof quantities === 'object' && typeof resetDeposited === 'boolean' && typeof unlockLures === 'boolean', '鱼网设置无效。');
     check(Object.keys(quantities).every(k => codes.includes(k)), '列表含无法识别的鱼种，请重新读取存档。');
     let total = unknown;
     const changes = [], extra = [];
+    if (unlockLures) for (const [l,r] of positions.lures) {
+      if (text.slice(l,r)==='false') changes.push([l,r,'true']);
+    }
     for (const code of codes) {
       const n = quantities[code];
       check(Number.isSafeInteger(n) && n >= 0 && n <= 99, '每种数量必须为 0 到 99 的整数。');
@@ -572,6 +608,7 @@ dialog.anglerDetail .qrow{margin:0 0 12px}
     check(roundtrip === patched && result.unknown === unknown &&
       codes.every(k => result.info.quantities[k] === quantities[k]), fail);
     check(JSON.stringify(result.unknownLedger) === JSON.stringify(unknownLedger), fail);
+    check(result.positions.lures.every(([l,r],i)=>roundtrip.slice(l,r)===(unlockLures?'true':text.slice(...positions.lures[i]))),fail);
     if (resetDeposited) check(result.info.deposited.length === 0, fail);
     else check(roundtrip.slice(...result.positions.ledger) === text.slice(...positions.ledger), fail);
     return bytes;
@@ -748,6 +785,8 @@ const areas=[...new Set(FISH.flatMap(f=>f.areaList))], codes=FISH.map(f=>f.name)
 const handkey='pharloom-reelbugs-v1',displayName='纺络渔志',modal=$('modal');
 let tab='book', manual=new Set(), canStore=true, data=null, q={},raw=null,filename='',reset=false,selected=new Set(),selectedMode='tiles',noticeTimer,busy=false,dialogId=0,kind='',action=null,lastShown=[], lastExport='',copyKey='';
 let filter={term:'',place:'',lure:'',state:''};
+let unlockLures=false;
+const currentQuest=()=>unlockLures?{...data.quest,lava:true,locket:true}:data?.quest;
 try {const a=JSON.parse(localStorage.getItem(handkey)||'[]');if(Array.isArray(a))manual=new Set(a.filter(n=>Number.isInteger(n)&&n>=1&&n<=60))}catch{canStore=false}
 function storeManual(){try{localStorage.setItem(handkey,JSON.stringify([...manual]));canStore=true}catch{canStore=false;toast('浏览器没有允许本地保存，打卡只在本次页面有效。')}}
 function toast(s){
@@ -779,8 +818,8 @@ function stat(before=false){
  const total=data?un.size:manual.size;
  return {qty,types,wait,mod,total,dep,absent:60-total}
 }
-const changed=()=>!!data&&stat().mod>0;
-const signature=()=>JSON.stringify([q,reset]);
+const changed=()=>!!data&&(unlockLures||stat().mod>0);
+const signature=()=>JSON.stringify([q,reset,unlockLures]);
 const pending=()=>changed()&&lastExport!==signature();
 function state(f){
  let hand=manual.has(f.num),x=data?q[f.name]:0,d=!!data&&!reset&&data.deposited.includes(f.name),added=!!data&&x>data.quantities[f.name],modified=!!data&&(x!==data.quantities[f.name]||(reset&&data.deposited.includes(f.name)));
@@ -875,7 +914,7 @@ function metrics(){
  const s=stat();
  return '<div class="stats">'+[['已提交',s.dep.size,' / 60 种',60],['网中持有',s.qty,' / '+data.capacity+' 只',data.capacity],['待交新种',s.wait,' 种',60],['尚未收集',s.absent,' 种',60]].map(([label,n,unit,max])=>'<div><span>'+label+'</span><b>'+n+'</b><small>'+unit+'</small>'+rail(n,max||1)+'</div>').join('')+'</div>'
 }
-function tags(){const t=data.quest;
+function tags(){const t=currentQuest();
  return '<div class="tags">'+[[t.unlocked,'投线器'],[t.lava,'熔岩饵'],[t.locket,'蓝血饵'],[t.key,'庄园钥匙']].map(([y,k],i)=>'<span class="pill '+(y?'ok':'')+'">'+(y?ic('check'):ic('lock'))+k+'</span>').join('')+'</div>'
 }
 function editorMeta(){
@@ -883,12 +922,14 @@ function editorMeta(){
  return '<h3>捕捞者仪式 <small>　'+(task.completed?'已完成':task.accepted?'已接取':'未接取')+'</small></h3>'+tags()
 }
 function editorHead(){
+ const quest=currentQuest(),done=quest.lava&&quest.locket;
+ const lures=B(done?(quest.unlocked?'鱼饵已集齐':'特殊饵已集齐'):'一键获取全部鱼饵','all-lures',done?'check':'lure','btn',done?'disabled':'');
  return head('存档编辑器','SAVE EDITOR',esc(filename)+'　·　游戏版本 '+esc(data.version),'<div class="flex">'+B('备份原档','backup','download')+B('更换存档','import','upload')+'</div>')+
- '<div id="summary">'+metrics()+'</div><div class="editorbox"><div id="edited">'+editorMeta()+'</div><div class="actionbox">'+B(A,'all','net','btn gold')+'</div></div>'+
+ '<div id="summary">'+metrics()+'</div><div class="editorbox"><div id="edited">'+editorMeta()+'</div><div class="actionbox">'+B(A,'all','net','btn gold')+lures+'</div></div>'+
  (data.warnings.length?warning(data.warnings.map(w=>'<p>'+esc(w)+'</p>').join('')):'')
 }
 function dock(){
- let d=$('dock'),s=stat();const visible=!!data&&(selected.size||s.mod||tab==='edit');
+ let d=$('dock'),s=stat();const dirty=s.mod||unlockLures,visible=!!data&&(selected.size||dirty||tab==='edit');
  d.hidden=!visible;document.body.classList.toggle('hasdock',!!visible);
  if(!visible){d.innerHTML='';return}
  let text='网中 '+s.qty+' / '+data.capacity+' 只',ctrl='';
@@ -896,13 +937,13 @@ function dock(){
  text='已选 '+selected.size+' 种';
  ctrl=B('取消选择','unpick','','plain')+B('所选各加 1 只','multi','plus','btn gold')
  }else{
- text+=(s.mod?'　·　'+(lastExport===signature()?'已导出':'已修改')+' '+s.mod+' 种':'　·　尚无修改');
- ctrl=B('撤销修改','revert','reset','plain',s.mod?'':'disabled')+B('对比并导出','preview','download','btn gold',s.mod?'':'disabled')
+ text+=(dirty?'　·　'+(lastExport===signature()?'已导出':'已修改')+' '+[s.mod?s.mod+' 种鱼':'',unlockLures?'鱼饵':''].filter(Boolean).join('、'):'　·　尚无修改');
+ ctrl=B('撤销修改','revert','reset','plain',dirty?'':'disabled')+B('对比并导出','preview','download','btn gold',dirty?'':'disabled')
  }
  d.innerHTML='<div class="wrap between"><span>'+text+'</span><div class="flex">'+ctrl+'</div></div>'
 }
 function taskPage(){
- const s=stat(),p=data?.quest;
+ const s=stat(),p=currentQuest();
  const stages=[
  [12,'捕捞者仪式','T_cast_reel','收集 12 种水生虫',p?.completed],
  [22,'熔岩饵','T_cast_reel_lure_lava','用于熔岩湖垂钓',p?.lava],
@@ -913,7 +954,7 @@ function taskPage(){
  let status=data?'已提交 '+s.dep.size+' 种　·　待交 '+s.wait+' 种　·　交付后 '+s.total+' / 60 种':'手动打卡　'+s.total+' / 60 种';
  return head('任务与奖励','REELER’S RITE','盐沫庄园 · 盐之仆从斯克拉奇')+'<div class="stack"><div class="panel"><div><h3>'+next+'</h3><p class="introtext">'+status+'</p>'+(data?tags():'')+'</div>'+(s.absent?B('查看缺失鱼种','missing','search','btn gold'):B('浏览图鉴','allbook','book','btn'))+'</div><div class="rewards">'+stages.map(([k,title,a,t,got])=>{
  let n=data&&k!==12?s.dep.size:s.total;
- let lbl=!data?'':got?(k===12?'已完成':'已领取'):n>=k?'达到门槛':s.total>=k?'交付后达标':'收集中';
+ let lbl=!data?'':got?(k===12?'已完成':k===22?'已解锁':'已领取'):n>=k?'达到门槛':s.total>=k?'交付后达标':'收集中';
  return '<div class="box reward"><div class="between"><span><b>'+k+'</b> 种</span>'+(lbl?'<span class="pill '+(got?'ok':'')+'">'+lbl+'</span>':'')+'</div>'+img(a)+'<h3>'+title+'</h3><p class="introtext">'+t+'</p>'+rail(n,k)+'<small>'+(!data?'已收集':k===12?'已收集':'已登记')+' '+Math.min(n,k)+' / '+k+' 种</small></div>'
  }).join('')+'</div><div class="flex shortcuts">'+['普通饵','熔岩饵','蓝血饵'].map((l,i)=>B(l+'钓点','lure'+i,'lure','chip')).join('')+'</div></div>'
 }
@@ -921,7 +962,7 @@ function detail(n){
  const f=FISH[n-1],s=state(f);dialogId=n;
  const pos=lastShown.indexOf(n),tag=data?(s.d?'已提交':s.x?'待提交':'尚未收集'):(s.got?'已打卡':'未打卡');
  const spots=f.areaList.map(a=>B(a,'region','pin','chip '+(a===f.area?'active':''),'data-area="'+a+'"')).join('');
- const r=(!data?'':data.quest.lava||f.lure!=='熔岩饵'?data.quest.locket||f.lure!=='蓝血饵'?'':'蓝血饵未解锁':'熔岩饵未解锁');
+ const r=(!data?'':currentQuest().lava||f.lure!=='熔岩饵'?currentQuest().locket||f.lure!=='蓝血饵'?'':'蓝血饵未解锁':'熔岩饵未解锁');
  const ctrls=data?'<div class="between"><span>网中数量 <small id="netstatus">· '+tag+'</small></span>'+step(f)+'</div>':B(s.got?'取消打卡':'标记为已收集','mark',s.got?'tick':'check',s.got?'btn cyan':'btn gold','data-id="'+n+'"');
  present('detail','<div class="detailhero"><span class="specimen">'+img(n,f.zh)+'</span><div><div class="fig">Nº '+num(n)+'　/　60</div><h2 id="dialogtitle">'+f.zh+'</h2><div class="latin">'+f.en+'</div><div class="tags">'+bait(f)+'</div></div></div>'+
  '<div class="det stack"><div><div class="between"><h3>推荐钓点 · '+f.area+'</h3>'+link('钓点地图',f.mapUrl)+'</div><p style="margin-top:11px">'+esc(f.spot)+'</p><p>'+esc(f.note)+'</p><p class="q">图鉴线索　'+esc(f.hint)+'</p>'+(r?'<div class="gilt small">'+r+'</div>':'')+'</div><div><div class="tags">'+spots+'</div><div class="between"><small>地图 · Game Checklists</small></div></div>'+
@@ -962,7 +1003,7 @@ function leaveGuard(fn){
  if(pending())confirmBox('放弃未导出的修改？',warning('继续将丢弃未导出的修改。'),'放弃修改',fn);
  else fn()
 }
-function clearFile(){data=null;raw=null;reset=false;q={};filename='';lastExport='';changeTab('book')}
+function clearFile(){data=null;raw=null;reset=unlockLures=false;q={};filename='';lastExport='';changeTab('book')}
 function launchImport(){close();$('file').value='';$('file').click()}
 async function loadFile(file){
  if(!file||busy)return;busy=true;
@@ -971,7 +1012,7 @@ async function loadFile(file){
  if(file.size>SaveEngine.maxBytes)throw Error('存档超过 16 MiB，请检查所选文件。');
  const bin=new Uint8Array(await file.arrayBuffer());
  const info=await SaveEngine.open(bin,codes);
- const swap=()=>{data=info;q={...info.quantities};raw=bin;reset=false;filename=file.name;lastExport='';changeTab('edit')};
+ const swap=()=>{data=info;q={...info.quantities};raw=bin;reset=unlockLures=false;filename=file.name;lastExport='';changeTab('edit')};
  leaveGuard(swap)
  }catch(e){dialog('error','未能读取存档',warning(esc(e.message)),B('使用说明','help','help')+B('重新选择','import','upload','btn gold'))}
  finally{busy=false;$('file').value=''}
@@ -986,15 +1027,16 @@ function preview(){
  const start=stat(true),s=stat();
  const rows=[['网中总数',start.qty+' 只',s.qty+' 只'],['网中种类',start.types+' 种',s.types+' 种'],['已提交图鉴',start.dep.size+' 种',s.dep.size+' 种'],['待交新种',start.wait+' 种',s.wait+' 种']];
  const changes=FISH.filter(f=>state(f).modified).map(f=>'<tr><td>'+f.zh+'</td><td>'+data.quantities[f.name]+' → '+q[f.name]+' 只</td><td>'+(reset&&data.deposited.includes(f.name)?'撤回登记':'')+'</td></tr>').join('');
+ if(unlockLures)for(const [key,label] of [['lava','熔岩饵'],['locket','蓝血饵']])if(!data.quest[key])rows.push([label,'未解锁','已解锁']);
  dialog('preview','核对存档变动',
- '<table><thead><tr><th>项目</th><th>原档</th><th>导出后</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table><details><summary>逐项变动 · '+s.mod+' 种</summary><div class="preview"><table><tbody>'+changes+'</tbody></table></div></details><p class="small" style="margin-top:12px">'+esc(filename)+'</p>',
+ '<table><thead><tr><th>项目</th><th>原档</th><th>导出后</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(s.mod?'<details><summary>逐项变动 · '+s.mod+' 种</summary><div class="preview"><table><tbody>'+changes+'</tbody></table></div></details>':'')+'<p class="small" style="margin-top:12px">'+esc(filename)+'</p>',
  B('备份原档','backup','download','plain')+B('返回','close')+B('下载修改版','export','download','btn gold'))
 }
 async function exportFile(btn){
  if(!data||!changed()||busy)return;
  btn.disabled=true;busy=true;
  try{
- const bytes=await SaveEngine.export(data,{...q},reset);
+ const bytes=await SaveEngine.export(data,{...q},reset,unlockLures);
  download(bytes,filename);lastExport=signature();dock();
  dialog('done','导出校验通过','<p class="introtext">'+esc(filename)+'</p>', B('替换与恢复说明','help','help','plain')+B('完成','close','check','btn gold'))
  }catch(e){dialog('error','导出失败',warning(esc(e.message)),B('返回编辑','close'))}finally{busy=false}
@@ -1090,9 +1132,12 @@ document.addEventListener('click',e=>{
   case 'prev':return jump(-1);
   case 'next':return jump(1);
   case 'all':return allFish();
+  case 'all-lures':
+   if(!data||(currentQuest().lava&&currentQuest().locket))return;
+   unlockLures=true;render();return toast(data.quest.unlocked?'已补齐鱼饵，坐长椅可切换。':'已补齐特殊饵。普通饵随投线器获得，请先取得投线器。');
   case 'accept':{const f=action;close();return f?.()}
   case 'preview':return preview();
-  case 'revert':return confirmBox('撤销全部修改？',warning('恢复到导入时的状态？'),'还原',()=>{q={...data.quantities};selected.clear();reset=false;lastExport='';filter=startState();render();toast('已恢复导入时的状态。')});
+  case 'revert':return confirmBox('撤销全部修改？',warning('恢复到导入时的状态？'),'还原',()=>{q={...data.quantities};selected.clear();reset=unlockLures=false;lastExport='';filter=startState();render();toast('已恢复导入时的状态。')});
   case 'backup':download(raw,filename.replace(/\.dat$/i,'.backup.dat'));return toast('已下载原档备份');
   case 'export':return exportFile(a);
   case 'unload':return leaveGuard(clearFile);

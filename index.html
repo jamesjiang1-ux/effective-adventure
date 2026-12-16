@@ -203,6 +203,38 @@ code{font-family:Consolas,monospace;font-size:13px;display:block;color:#edd5ae;p
  .atlasMap .body p{font-size:12px}
 }
 footer.wrap{flex-wrap:wrap;row-gap:12px}.footlinks{display:flex;align-items:center;gap:1.5em;flex-wrap:wrap}.footlinks a:hover,.footlinks a:focus-visible{text-decoration:underline;text-underline-offset:3px}@media(max-width:520px){footer.wrap{flex-direction:column;align-items:flex-start}.footlinks{width:100%;justify-content:space-between}}</style><style>/* 1.1.33404 collection and fishing panels */
+.strip.steelBar{margin-block:16px 0;border-color:#446c66;background:#162b30}
+.strip.steelBar.broken{border-color:#765f40;background:#2b2723}
+.steelBar>div,.netRow,.lureGroup,.lureItem{display:flex;align-items:center;gap:12px}
+.steelBar>div>.ico{height:22px;width:22px;color:#9ddace;flex-shrink:0}
+.steelBar.broken>div>.ico{color:var(--gold)}
+.steelBar small,.netEditor small,.netTip{display:block;color:#a9b8ca;line-height:1.6;font-size:13px}
+.strip.netEditor{display:block;padding:16px 20px}
+.netEditor .netRow{justify-content:space-between;gap:14px}
+.netEditor .netRow+.netRow{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.netEditor .netRow>.btn{min-width:199px;justify-content:center}
+.lureGroup{gap:clamp(16px,4vw,70px)}
+.lureItem{gap:7px;white-space:nowrap}
+.lureItem img{width:36px;height:39px;object-fit:contain}
+.lureItem:not(.ready) img{opacity:.63}
+.lureItem.ready{color:#f0f5fc}
+.lureItem.ready small{color:#91d6be}
+.lureItem small .ico{margin-right:3px;width:13px;height:13px;vertical-align:-2px}
+.netTip{margin-top:9px}
+.netTip .rodLink{color:var(--gold);font-size:inherit;padding:0 4px}
+.editorbox .actionbox .btn+.btn{margin-top:8px}
+@media(max-width:760px){
+ .strip.netEditor{padding:13px}
+ .netRow{flex-direction:column;align-items:stretch}
+ .lureGroup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .lureItem{justify-content:center;font-size:13px}
+ .lureItem small,.netTip{font-size:12px}
+}
+@media(max-width:440px){
+ .lureItem{flex-direction:column;text-align:center;gap:4px}
+ .lureItem img{height:34px}
+ .editorbox .actionbox .btn{white-space:normal}
+}
 #desk .tabs button{padding-inline:clamp(6px,1.05vw,20px)}
 [data-panel="collect"] .toolbar{flex-wrap:wrap;row-gap:13px}
 [data-panel="collect"] .filters{flex-wrap:wrap;gap:6px}
@@ -654,17 +686,22 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
   }
   function field(fields,key){check(fields.has(key),malformed);return fields.get(key)}
 // Keep the original source for all untouched values, including high precision numbers.
-  function decode(bytes) {
+  function decode(bytes, verifyingRestore=false) {
     const text=unpack(bytes);
     let root;
     try {root=JSON.parse(text.replace(/^\uFEFF/,''));} catch(e){throw new Error('文件已损坏，无法读取。')}
     const p=root?.playerData;
     check(p && root.sceneData,'请使用游戏生成的原始存档。');
     check(typeof p.version==='string' && p.version.trim() && p.version.length<=80,'找不到有效的存档版本信息。请重新选择游戏生成的原档。');
-    check(Array.isArray(p.ReelbugsDeposited?.savedData),'存档缺少水生虫记录。请在含《悲恸之海》的游戏中读档并保存一次。');
+    // A dead pre-DLC slot cannot be loaded to migrate it. Keep these out of
+    // the editor and allow only the single verified Steel Soul change.
+    const steelOnly=/^1\.0\.\d+$/.test(p.version)&&!Object.hasOwn(p,'ReelbugsDeposited')&&
+      (p.permadeathMode===2||(verifyingRestore===true&&p.permadeathMode===1));
+    check(steelOnly||Array.isArray(p.ReelbugsDeposited?.savedData),'存档缺少水生虫记录。请在含《悲恸之海》的游戏中读档并保存一次。');
     const top=spans(text,0), fields=spans(text,field(top,'playerData')[0]);
     const tables=['Collectables','Tools','ToolEquips','ReelbugsDeposited','QuestCompletionData'];
     for (const key of [...tables,'EnemyJournalKillData']) {
+      if(steelOnly&&key==='ReelbugsDeposited')continue;
       const a=key==='EnemyJournalKillData'?p[key]?.list:p[key]?.savedData;
       check(Array.isArray(a)&&a.every(d=>{
         const row=key==='EnemyJournalKillData'?d?.Record:d?.Data;
@@ -681,15 +718,16 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
     check(p.ToolEquips.savedData.every(x=>booleans(x.Data,['IsUnlocked'])&&(x.Data.Slots==null||Array.isArray(x.Data.Slots)&&x.Data.Slots.every(slot))),malformed);
     check(p.ExtraToolEquips==null||Array.isArray(p.ExtraToolEquips.savedData)&&p.ExtraToolEquips.savedData.every(x=>slot(x?.Data)),malformed);
     check(p.Collectables.savedData.every(x=>Number.isSafeInteger(x.Data.Amount)),malformed);
-    check(p.ReelbugsDeposited.savedData.every(x=>typeof x.Data.IsDeposited==='boolean'),malformed);
+    if(!steelOnly)check(p.ReelbugsDeposited.savedData.every(x=>typeof x.Data.IsDeposited==='boolean'),malformed);
     check(Array.isArray(root.sceneData.persistentBools?.serializedList)&&root.sceneData.persistentBools.serializedList.every(x=>x&&typeof x==='object'),malformed);
     const save={p,scene:root.sceneData};
-    original.set(save,{text,fields,bytes});
+    if(steelOnly)save.steelOnly=true;
+    original.set(save,{text,fields,bytes,steelOnly});
     return save;
   }
   function encode(save,next) {
     check(original.has(save),'请先读取原始存档。');
-    const {text,fields,bytes}=original.get(save);
+    const {text,fields,bytes,steelOnly}=original.get(save);
     const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
     const patches=[];
     function compare(before,after,start,end) {
@@ -710,6 +748,11 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
     }
     const was=save.p;
     check(next.version===was.version,'不能修改存档版本号。');
+    if(steelOnly)check(same({...was,permadeathMode:next.permadeathMode},next),'旧版碎档仅支持恢复钢魂。');
+    if(was.permadeathMode!==next.permadeathMode){
+      const [l,r]=field(fields,'permadeathMode');
+      check(was.permadeathMode===2&&next.permadeathMode===1&&text.slice(l,r)==='2','仅可恢复已碎的钢魂存档。');
+    }
     check(Object.keys(was).every(k=>Object.hasOwn(next,k)),malformed);
     for(const k of Object.keys(next)) {
       if(same(was[k],next[k]))continue;
@@ -737,7 +780,7 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
       pieces.push(text.slice(at,a),val);at=b;
     }
     const changed=pieces.join('')+text.slice(at),output=pack(changed);
-    const again=decode(output);
+    const again=decode(output,steelOnly);
     check(original.get(again).text===changed&&same(again.p,next)&&same(again.scene,save.scene),'导出校验失败，请保留原始存档。');
     return output;
   }
@@ -1037,17 +1080,18 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
     return new Set(tools.filter(t => t.group && tool(p,t.id)).map(t => t.group));
   }
   const toolPoints = p => ownedGroups(p).size;
+  const isSteel = p => p?.permadeathMode===1||p?.permadeathMode===2;
   const missingTools = p => {
     const owned = ownedGroups(p);
     return [...groups.values()].filter(t => !owned.has(t.group))
-      .map(t=>t.id==='Dead Mans Purse'&&p.permadeathMode===1?toolByID.get('Shell Satchel'):t);
+      .map(t=>t.id==='Dead Mans Purse'&&isSteel(p)?toolByID.get('Shell Satchel'):t);
   };
   const missingCrests = p => crests.filter(c => !crest(p,c.base));
   const crestMax = crests.length - 1;
   const crestPoints = p => Math.max(0,crestMax - missingCrests(p).length);
   globalThis.Gear = {
     tools,crests,tool,crest,hasCrest,addTool,removeTool,slotCount,inherit,isStored,addCrest,slots,slotState,
-    toolMax:groups.size,crestMax,toolPoints,crestPoints,missingTools,missingCrests
+    toolMax:groups.size,crestMax,toolPoints,crestPoints,missingTools,missingCrests,isSteel
   };
 })();
 </script><script>
@@ -1436,7 +1480,7 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
     ({id,name,en,target,kind,alwaysVisible,dlc,num:i+1}));
   const byId = new Map(entries.map(x => [x.id,x]));
   const normal = entries.filter(x => x.kind !== 'steelSoulOnly');
-  function list(p) { return Number(p?.permadeathMode) === 1 ? entries : normal; }
+  function list(p) { return Gear.isSteel(p) ? entries : normal; }
   function kills(p,id) {
     const rows = p?.EnemyJournalKillData?.list;
     if (!Array.isArray(rows)) return 0;
@@ -1506,6 +1550,7 @@ function fishQty(p,id,n) {
  else if(d)d.Amount=n;
 }
 function allFish(p){
+ if(knownFish.size!==60)throw Error('水生虫图鉴数据不完整。');
  const rest=fishRows(p).filter(v=>!knownFish.has(v.Name)).reduce((a,r)=>a+r.Data.Amount,0);
  if(rest>39)throw Error('其他渔获占用过多空间。');
  for(const r of fishRows(p))if(knownFish.has(r.Name))r.Data.Amount=0;
@@ -1532,14 +1577,16 @@ function journalInfo(p){
 function gated(p,t){
  if(!p)return '';
  if(!Gear.isStored(p,t.id)){
-  if(t.id==='Shell Satchel'&&p.permadeathMode!==1)return '钢魂限定';
-  if(t.id==='Dead Mans Purse'&&p.permadeathMode===1)return '普通模式限定';
+  if(t.id==='Shell Satchel'&&!Gear.isSteel(p))return '钢魂限定';
+  if(t.id==='Dead Mans Purse'&&Gear.isSteel(p))return '普通模式限定';
  }
  if(Gear.tools.some(v=>v.replaces===t.id&&Gear.tool(p,v.id)))return '已有升级版';
  return '';
 }
 function preview(){
  const table=()=>({savedData:[]}),p={profileID:1,version:Harbor.version,permadeathMode:0,maxHealthBase:7,maxHealth:7,health:6,prevHealth:6,silk:6,silkMax:12,silkRegenMax:1,geo:1260,ShellShards:235,ToolPouchUpgrades:1,ToolKitUpgrades:1,nailUpgrades:2,Tools:table(),ToolEquips:table(),ToolLiquids:table(),Collectables:table(),ReelbugsDeposited:table(),QuestCompletionData:table(),EnemyJournalKillData:{list:[]},CurrentCrestID:'Hunter',hasJournal:true,hasDash:true,hasWalljump:true,hasBrolly:true,hasNeedolin:true,hasHarpoonDash:true,PurchasedBonebottomHeartPiece:true,PurchasedBelltownSpoolSegment:true,upgradedSeafarerCrest:false};
+ Object.assign(p,{hasLavaLure:false,HasLocketLure:false,LinecasterToolState:0});
+ Gear.addTool(p,'Linecaster');
  for(const a of ['Hunter','Reaper'])p.ToolEquips.savedData.push({Name:a,Data:{IsUnlocked:true,Slots:Array.from({length:7},()=>({IsUnlocked:false}))}});
  for(const id of ['Compass','Silk Spear','Bone Necklace','Rosary Magnet','Thread Sphere','Straight Pin','Lava Charm','Weighted Anklet','Harpoon','Pimpilo','Bell Bind','Mosscreep Tool 1'])Gear.addTool(p,id);
  for(const t of Journal.entries.slice(0,40))p.EnemyJournalKillData.list.push({Name:t.id,Record:{Kills:t.num%3===1?t.target:Math.min(t.target,t.num%6+1),HasBeenSeen:true}});
@@ -1557,6 +1604,8 @@ function preview(){
 }
 function edits(a,b){
  const list=[],add=(name,x,y)=>{if(x!==y)list.push([name,x,y])};
+ if(a.permadeathMode===2&&b.permadeathMode===1)add('钢魂存档','已碎档','可继续 · 钢魂');
+ for(const [key,label] of SaveOptions.lures)add(label,a[key]?'已解锁':'未解锁',b[key]?'已解锁':'未解锁');
  for(const f of [...Stats.fields,Stats.cache])add(f.name,a[f.id],b[f.id]);
  for(const t of Gear.tools){
   const was=Gear.tool(a,t.id),now=Gear.tool(b,t.id);
@@ -1625,7 +1674,7 @@ function hero(){
  <div class="actions">${action('upload','',I('upload')+'导入存档')}${B(I('grid')+'试用示例','sample','','btn glass')}</div>
  <div class="support">${versionNote}<span>·</span><span>本地读取，文件不上传</span></div></div></section>`;
  const j=journalInfo(p),score=Stats.total(p);
- return `<section class="hero compact"><div class="cover"></div><div class="intro"><div class="eyebrow"><i></i>${sample?'示例存档　·　仅供体验':esc(sourceName)+'　·　'+(p.permadeathMode===1?'钢铁之魂':'普通模式')}</div>
+ return `<section class="hero compact"><div class="cover"></div><div class="intro"><div class="eyebrow"><i></i>${sample?'示例存档　·　仅供体验':esc(sourceName)+'　·　'+SaveOptions.modeName(p)}</div>
  <div class="overview">${each([['游戏计分',score+'%','check'],['工具计分',Gear.toolPoints(p)+' / '+Gear.toolMax,'tools'],['纹章',Gear.crests.filter(c=>Gear.hasCrest(p,c.id)).length+' / 8','crests'],['日志研究',j.have+' / '+j.max,'journal']],([key,v,target])=>B(`<b>${v}</b><span>${key}</span>`,'overview',target))}</div>
  <div class="support">${sample?'示例修改不会导出':('版本 '+esc(p.version)+(Harbor.tested(p.version)?'':' · 结构已验证'))}<span>·</span>${B('更换存档','upload')+(!sample?B('备份原档','backup'):'')+B('关闭存档','leave')}</div></div></section>`;
 }
@@ -1645,8 +1694,8 @@ function strip(){
  }else if(tab==='collect'&&p){
   txt=CollUI.summary();
  }else if(tab==='fish'){
-  txt=`${p?'鱼网 '+netCount(p)+' / 99　·　已提交 '+DB.fish.filter(t=>deposited(p,t.id)).length+' 种　':''}${inEdit()?'只放入鱼网，需自行交任务。':''}`;
-  cmd=action('fishAll','',I('net')+'一键获取全部 60 种');
+  if(inEdit())return SaveOptions.fishPanel();
+  txt=p?'鱼网 '+netCount(p)+' / 99　·　已提交 '+DB.fish.filter(t=>deposited(p,t.id)).length+' 种':'';
  }else if(tab==='frags'&&p){
   txt=['mask','spool'].map((key,i)=>{const arr=frags.filter(f=>f.type===key);return (i?'灵丝轴碎片':'面具碎片')+'　<b>'+arr.filter(f=>fragment(p,state.scene,f)===true).length+' / '+arr.length+'</b>'}).join('　　 ');
  }else if(tab==='tools'&&p&&inEdit())txt=`计分组 <b>${Gear.toolPoints(p)} / ${Gear.toolMax}</b>　·　移除工具会同时卸下，保留获取记录。`;
@@ -2576,6 +2625,62 @@ const ChartBook=(()=>{
  }
  return {list,value,label,missing,seed,diff,update,change,strip,card,button,detail};
 })();
+
+const BASIC_LURE="data:image/png;base64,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";
+// Lure unlocks, current lure, catches, and the mansion quest are independent.
+const SaveOptions=(()=>{
+ const lures=[['hasLavaLure','熔岩饵'],['HasLocketLure','蓝血饵']];
+ const valid=q=>lures.every(([k])=>typeof q?.[k]==='boolean');
+ const complete=q=>lures.every(([k])=>q?.[k]===true);
+ const canRecover=q=>q?.permadeathMode===2;
+ const restoreNote='仅解除死亡锁定，保留钢魂模式和存档中的进度。死亡掉落不会回滚。';
+ function restore(q){
+  if(!canRecover(q))throw Error('未检测到钢魂碎档。');
+  q.permadeathMode=1;
+ }
+ function unlock(q){
+  if(!valid(q))throw Error('鱼饵记录不完整，已停止修改。');
+  for(const [k] of lures)q[k]=true;
+ }
+ function modeName(q){
+  return canRecover(q)?'钢铁之魂 · 已碎档':Gear.isSteel(q)?'钢铁之魂':q.permadeathMode===0?'普通模式':'模式未知';
+ }
+ function steelBar(){
+  if(!canRecover(state?.p))return '';
+  const broken=canRecover(p);
+  return '<section class="strip steelBar '+(broken?'broken':'')+'"><div>'+I(broken?'lock':'check')+
+    '<div><b>'+(broken?'检测到钢魂碎档':'已解除死亡锁定')+'</b><small>'+
+    (broken?'保留钢魂模式，死亡掉落不回滚。':'导出后替换对应槽位的存档。')+'</small></div></div>'+
+    (broken?action('restoreSteel','',I('reset')+'恢复钢魂碎档'):B('预览并导出','review','','btn'))+'</section>';
+ }
+ function recover(){
+  if(!canRecover(state?.p)||!canRecover(p)||sample)return;
+  confirmBox('恢复钢魂碎档？','<p>'+restoreNote+'</p><p>请先备份原档，避免在游戏里清除这个槽位。</p>',
+    '确认恢复',()=>edit(restore,'已解除死亡锁定，请预览并导出',true));
+ }
+ function fishPanel(){
+  const rod=Gear.tool(p,'Linecaster'),ok=valid(p),done=ok&&complete(p);
+  const icons=[['','普通饵'],...lures].map(([k,label])=>{
+   const on=k?p?.[k]===true:rod;
+   const icon=k?img('abilities',k):'<img alt="" src="'+BASIC_LURE+'">';
+   const tag=!p?(k?'特殊饵':'随投线器'):!k&&!rod?'随投线器':k&&typeof p[k]!=='boolean'?'待核实':on?'已解锁':'未解锁';
+   return '<span class="lureItem '+(on?'ready':'')+'">'+icon+'<span>'+label+'<small>'+(on?I('check'):'')+tag+'</small></span></span>';
+  }).join('');
+  const fishText=p?'鱼网 <b>'+netCount(p)+' / 99</b>　·　已提交 '+DB.fish.filter(t=>deposited(p,t.id)).length+' 种':'水生虫';
+  const button=B(I(done?'check':'lure')+(done?(rod?'鱼饵已集齐':'特殊饵已集齐'):'一键获取全部鱼饵'),'allLures','','btn',p&&(!ok||done)?'disabled':'');
+  const rodLink=p&&!rod?B((Gear.isStored(p,'Linecaster')?'取回':'获取')+'投线器','grant','tools|Linecaster','plain rodLink'):'';
+  return '<section class="strip netEditor"><div class="netRow"><div>'+fishText+
+    '<small>只放入鱼网，需自行交任务。</small></div>'+action('fishAll','',I('net')+'一键获取全部 60 种')+'</div>'+
+    '<div class="netRow"><div class="lureGroup">'+icons+'</div>'+button+'</div>'+
+    '<div class="netTip">'+(p&&!ok?'鱼饵记录不完整，暂时无法修改。':p&&!rod?'使用鱼饵需要投线器。'+rodLink:'在长椅休息时可更换饵具。')+'</div></section>';
+ }
+ function grant(){
+  if(!p)return askUpload();
+  if(!inEdit()||tab!=='fish'||!valid(p)||complete(p))return;
+  edit(unlock,'已补齐特殊鱼饵，保留当前选饵',true);
+ }
+ return {lures,unlock,restore,canRecover,restoreNote,modeName,steelBar,fishPanel,grant,recover};
+})();
 </script><script>
 const ANGLER_DATA={"rates":{"1":[{"name":"双子岛","group":"Bay Twins","pct":27.8,"bait":"普通饵","note":""},{"name":"大石柱群","group":"Bay Pillars","pct":25.0,"bait":"普通饵","note":""},{"name":"咸壳酒馆","group":"Bay Tavern","pct":15.2,"bait":"普通饵","note":""}],"2":[{"name":"纺络湾 · 西岸","group":"Bay Left","pct":38.5,"bait":"普通饵","note":""},{"name":"纺络湾 · 镇前码头","group":"Bay Town","pct":32.3,"bait":"普通饵","note":""},{"name":"咸壳酒馆","group":"Bay Tavern","pct":30.3,"bait":"普通饵","note":""},{"name":"溺亡海渊 · 入口","group":"Bay Kelp Entrance","pct":26.3,"bait":"普通饵","note":"","bluePct":21.7},{"name":"腐汁泽 · 默格林织巢东池","group":"Swamp Bilewater Weavehome Salt","pct":22.7,"bait":"普通饵","note":""},{"name":"双子岛","group":"Bay Twins","pct":22.2,"bait":"普通饵","note":""},{"name":"劫掠者堡垒 · 内池","group":"Bay Fort Inside","pct":20.0,"bait":"普通饵","note":""},{"name":"劫掠者堡垒 · 外海","group":"Bay Fort","pct":10.3,"bait":"普通饵","note":""}],"3":[{"name":"劫掠者堡垒 · 内池","group":"Bay Fort Inside","pct":40.0,"bait":"普通饵","note":""},{"name":"纺络湾 · 西岸","group":"Bay Left","pct":38.5,"bait":"普通饵","note":""},{"name":"劫掠者堡垒 · 外海","group":"Bay Fort","pct":34.5,"bait":"普通饵","note":""},{"name":"纺络湾 · 镇前码头","group":"Bay Town","pct":32.3,"bait":"普通饵","note":""},{"name":"盐沫庄园 · 海岸","group":"Bay Mansion","pct":29.4,"bait":"普通饵","note":"","bluePct":28.2},{"name":"腐汁泽 · 默格林织巢东池","group":"Swamp Bilewater Weavehome Salt","pct":22.7,"bait":"普通饵","note":""},{"name":"双子岛","group":"Bay Twins","pct":22.2,"bait":"普通饵","note":""}],"4":[{"name":"地下海 · 外海","group":"Bay Open Sea","pct":100.0,"bait":"普通饵","note":"仅指外海航行场景的普通鱼池"},{"name":"捕捞者木筏","group":"Bay Raft","pct":33.3,"bait":"普通饵","note":"","bluePct":21.4},{"name":"盐沫庄园 · 海岸","group":"Bay Mansion","pct":29.4,"bait":"普通饵","note":"","bluePct":28.2},{"name":"劫掠者堡垒 · 外海","group":"Bay Fort","pct":20.7,"bait":"普通饵","note":""},{"name":"孵育崖 · 返程海面","group":"Bay Treasure Island","pct":8.3,"bait":"普通饵","note":"沉没后的返程场景","bluePct":5.9}],"5":[{"name":"蛤咬湾","group":"Bay Clam","pct":32.3,"bait":"普通饵","note":""},{"name":"纺络湾 · 镇前码头","group":"Bay Town","pct":16.1,"bait":"普通饵","note":""}],"6":[{"name":"蛤咬湾","group":"Bay Clam","pct":32.3,"bait":"普通饵","note":""},{"name":"咸壳酒馆","group":"Bay Tavern","pct":30.3,"bait":"普通饵","note":""}],"7":[{"name":"盐沫庄园 · 海岸","group":"Bay Mansion","pct":29.4,"bait":"普通饵","note":"","bluePct":28.2},{"name":"大石柱群","group":"Bay Pillars","pct":25.0,"bait":"普通饵","note":""}],"8":[{"name":"尖滩礁 · 左侧","group":"Bay Reef Left","pct":52.6,"bait":"普通饵","note":""},{"name":"尖滩礁 · 中段","group":"Bay Reef Mid","pct":29.6,"bait":"普通饵","note":""},{"name":"尖滩礁 · 右侧","group":"Bay Reef Right","pct":19.0,"bait":"普通饵","note":""}],"9":[{"name":"尖滩礁 · 右侧","group":"Bay Reef Right","pct":23.8,"bait":"普通饵","note":""},{"name":"尖滩礁 · 中段","group":"Bay Reef Mid","pct":18.5,"bait":"普通饵","note":""},{"name":"尖滩礁 · 左侧","group":"Bay Reef Left","pct":15.8,"bait":"普通饵","note":""}],"10":[{"name":"尖滩礁 · 右侧","group":"Bay Reef Right","pct":47.6,"bait":"普通饵","note":""},{"name":"尖滩礁 · 中段","group":"Bay Reef Mid","pct":29.6,"bait":"普通饵","note":""},{"name":"尖滩礁 · 左侧","group":"Bay Reef Left","pct":21.1,"bait":"普通饵","note":""}],"11":[{"name":"孵育崖 · 返程海面","group":"Bay Treasure Island","pct":41.7,"bait":"普通饵","note":"沉没后的返程场景","bluePct":29.4},{"name":"大石柱群","group":"Bay Pillars","pct":25.0,"bait":"普通饵","note":""},{"name":"蛤咬湾","group":"Bay Clam","pct":16.1,"bait":"普通饵","note":""}],"12":[{"name":"盐沫庄园 · 地下水池","group":"Bay Mansion Basement","pct":50.0,"bait":"蓝血饵","note":""},{"name":"捕捞者木筏","group":"Bay Raft","pct":35.7,"bait":"蓝血饵","note":""},{"name":"加莫加 · 左岸","group":"Bay Blue Island Left","pct":33.3,"bait":"蓝血饵","note":""},{"name":"孵育崖 · 返程海面","group":"Bay Treasure Island","pct":29.4,"bait":"蓝血饵","note":"沉没后的返程场景"},{"name":"加莫加 · 右岸","group":"Bay Blue Island Right","pct":27.6,"bait":"蓝血饵","note":""},{"name":"加莫加 · 地下水池","group":"Bay Blue Island Basement","pct":26.3,"bait":"蓝血饵","note":""},{"name":"加莫加 · 主海岸","group":"Bay Blue Island","pct":17.9,"bait":"蓝血饵","note":""},{"name":"盐沫庄园 · 海岸","group":"Bay Mansion","pct":4.2,"bait":"蓝血饵","note":""}],"13":[{"name":"加莫加 · 主海岸","group":"Bay Blue Island","pct":35.7,"bait":"蓝血饵","note":""},{"name":"加莫加 · 左岸","group":"Bay Blue Island Left","pct":20.0,"bait":"蓝血饵","note":""},{"name":"加莫加 · 右岸","group":"Bay Blue Island Right","pct":13.8,"bait":"蓝血饵","note":""},{"name":"加莫加 · 地下水池","group":"Bay Blue Island Basement","pct":13.2,"bait":"蓝血饵","note":""}],"14":[{"name":"加莫加 · 右岸","group":"Bay Blue Island Right","pct":24.1,"bait":"蓝血饵","note":""},{"name":"加莫加 · 左岸","group":"Bay Blue Island Left","pct":13.3,"bait":"蓝血饵","note":""},{"name":"加莫加 · 主海岸","group":"Bay Blue Island","pct":10.7,"bait":"蓝血饵","note":""},{"name":"加莫加 · 地下水池","group":"Bay Blue Island Basement","pct":7.9,"bait":"蓝血饵","note":""}],"15":[{"name":"溺亡海渊 · 下层","group":"Bay Kelp Lower","pct":28.6,"bait":"普通饵","note":"","bluePct":18.9},{"name":"溺亡海渊 · 西侧","group":"Bay Kelp West","pct":27.8,"bait":"普通饵","note":"","bluePct":19.6},{"name":"溺亡海渊 · 入口","group":"Bay Kelp Entrance","pct":26.3,"bait":"普通饵","note":"","bluePct":21.7},{"name":"溺亡海渊 · 上层","group":"Bay Kelp Upper","pct":25.0,"bait":"普通饵","note":"","bluePct":20.8},{"name":"溺亡海渊 · 东侧","group":"Bay Kelp East","pct":22.7,"bait":"普通饵","note":"","bluePct":16.9}],"16":[{"name":"溺亡海渊 · 下层","group":"Bay Kelp Lower","pct":28.6,"bait":"普通饵","note":"","bluePct":18.9},{"name":"溺亡海渊 · 入口","group":"Bay Kelp Entrance","pct":26.3,"bait":"普通饵","note":"","bluePct":21.7},{"name":"溺亡海渊 · 上层","group":"Bay Kelp Upper","pct":25.0,"bait":"普通饵","note":"","bluePct":20.8},{"name":"溺亡海渊 · 东侧","group":"Bay Kelp East","pct":22.7,"bait":"普通饵","note":"","bluePct":16.9},{"name":"溺亡海渊 · 西侧","group":"Bay Kelp West","pct":13.9,"bait":"普通饵","note":"","bluePct":9.8}],"17":[{"name":"溺亡海渊 · 西侧","group":"Bay Kelp West","pct":27.8,"bait":"普通饵","note":"","bluePct":19.6},{"name":"溺亡海渊 · 东侧","group":"Bay Kelp East","pct":22.7,"bait":"普通饵","note":"","bluePct":16.9},{"name":"溺亡海渊 · 下层","group":"Bay Kelp Lower","pct":11.4,"bait":"普通饵","note":"","bluePct":7.5},{"name":"溺亡海渊 · 上层","group":"Bay Kelp Upper","pct":10.0,"bait":"普通饵","note":"","bluePct":8.3},{"name":"溺亡海渊 · 入口","group":"Bay Kelp Entrance","pct":5.3,"bait":"普通饵","note":"","bluePct":4.3}],"18":[{"name":"溺亡海渊 · 上层","group":"Bay Kelp Upper","pct":25.0,"bait":"普通饵","note":"","bluePct":20.8},{"name":"溺亡海渊 · 东侧","group":"Bay Kelp East","pct":18.2,"bait":"普通饵","note":"","bluePct":13.6},{"name":"溺亡海渊 · 下层","group":"Bay Kelp Lower","pct":14.3,"bait":"普通饵","note":"","bluePct":9.4},{"name":"溺亡海渊 · 西侧","group":"Bay Kelp West","pct":13.9,"bait":"普通饵","note":"","bluePct":9.8}],"19":[{"name":"溺亡海渊 · 西侧","group":"Bay Kelp West","pct":19.6,"bait":"蓝血饵","note":""},{"name":"溺亡海渊 · 下层","group":"Bay Kelp Lower","pct":18.9,"bait":"蓝血饵","note":""},{"name":"溺亡海渊 · 东侧","group":"Bay Kelp East","pct":16.9,"bait":"蓝血饵","note":""},{"name":"溺亡海渊 · 入口","group":"Bay Kelp Entrance","pct":10.9,"bait":"蓝血饵","note":""},{"name":"溺亡海渊 · 上层","group":"Bay Kelp Upper","pct":10.4,"bait":"蓝血饵","note":""}],"20":[{"name":"溺亡海渊 · 下层","group":"Bay Kelp Lower","pct":15.1,"bait":"蓝血饵","note":""},{"name":"溺亡海渊 · 最深处","group":"Bay Kelp Deep","pct":13.6,"bait":"蓝血饵","note":"普通鱼池，蓝血饵在特定位置可能触发隐藏首领"},{"name":"溺亡海渊 · 西侧","group":"Bay Kelp West","pct":9.8,"bait":"蓝血饵","note":""},{"name":"溺亡海渊 · 东侧","group":"Bay Kelp East","pct":8.5,"bait":"蓝血饵","note":""},{"name":"溺亡海渊 · 入口","group":"Bay Kelp Entrance","pct":6.5,"bait":"蓝血饵","note":""},{"name":"溺亡海渊 · 上层","group":"Bay Kelp Upper","pct":6.3,"bait":"蓝血饵","note":""}],"21":[{"name":"溺亡海渊 · 最深处","group":"Bay Kelp Deep","pct":26.3,"bait":"普通饵","note":"普通鱼池，蓝血饵在特定位置可能触发隐藏首领","bluePct":22.7}],"22":[{"name":"溺亡海渊 · 最深处","group":"Bay Kelp Deep","pct":42.1,"bait":"普通饵","note":"普通鱼池，蓝血饵在特定位置可能触发隐藏首领","bluePct":36.4}],"23":[{"name":"沙噬虫道 · 苔藓水池","group":"Moss Crawl","pct":22.2,"bait":"普通饵","note":""},{"name":"苔藓洞穴","group":"Moss","pct":19.4,"bait":"普通饵","note":""},{"name":"阿特拉织巢 · 苔藓水池","group":"Moss Weave","pct":16.7,"bait":"普通饵","note":""},{"name":"骸底镇 · 骸冢","group":"Bonegrave","pct":12.8,"bait":"普通饵","note":""}],"24":[{"name":"阿特拉织巢 · 下层","group":"Moss Weave Low","pct":36.4,"bait":"普通饵","note":""},{"name":"苔藓洞穴","group":"Moss","pct":32.3,"bait":"普通饵","note":""},{"name":"失落的翠庭","group":"Verdania","pct":28.6,"bait":"普通饵","note":"限可进入翠庭时"},{"name":"阿特拉织巢 · 苔藓水池","group":"Moss Weave","pct":27.8,"bait":"普通饵","note":""},{"name":"骸底镇 · 骸冢","group":"Bonegrave","pct":25.6,"bait":"普通饵","note":""},{"name":"忆廊 · 翠庭展区","group":"Memorium Verdania","pct":23.8,"bait":"普通饵","note":""},{"name":"沙噬虫道 · 苔藓水池","group":"Moss Crawl","pct":11.1,"bait":"普通饵","note":""}],"25":[{"name":"沙噬虫道 · 苔藓水池","group":"Moss Crawl","pct":29.6,"bait":"普通饵","note":""},{"name":"髓骨洞窟 · 东侧熔岩池","group":"Lava Marrow Right","pct":22.2,"bait":"熔岩饵","note":"深坞部分熔岩池也使用此组"},{"name":"髓骨洞窟 · 西侧熔岩池","group":"Lava Marrow Left","pct":14.3,"bait":"熔岩饵","note":""},{"name":"阿特拉织巢 · 熔岩池","group":"Lava Marrow Weave","pct":13.6,"bait":"熔岩饵","note":""},{"name":"远野 · 西侧熔岩池","group":"Lava Fields Left","pct":11.1,"bait":"熔岩饵","note":""},{"name":"通用熔岩池","group":"Lava","pct":11.1,"bait":"熔岩饵","note":"分布于深坞、深渊、阿特拉织巢和远野部分岩浆池"},{"name":"苔藓洞穴","group":"Moss","pct":9.7,"bait":"普通饵","note":""},{"name":"阿特拉织巢 · 苔藓水池","group":"Moss Weave","pct":8.3,"bait":"普通饵","note":""},{"name":"骸底镇 · 骸冢","group":"Bonegrave","pct":7.7,"bait":"普通饵","note":""}],"26":[{"name":"髓骨洞窟 · 西侧熔岩池","group":"Lava Marrow Left","pct":28.6,"bait":"熔岩饵","note":""},{"name":"通用熔岩池","group":"Lava","pct":11.1,"bait":"熔岩饵","note":"分布于深坞、深渊、阿特拉织巢和远野部分岩浆池"},{"name":"髓骨洞窟 · 东侧熔岩池","group":"Lava Marrow Right","pct":11.1,"bait":"熔岩饵","note":"深坞部分熔岩池也使用此组"},{"name":"深坞 · 上层","group":"Lava Dock High","pct":7.5,"bait":"熔岩饵","note":""}],"27":[{"name":"髓骨洞窟 · 东侧熔岩池","group":"Lava Marrow Right","pct":22.2,"bait":"熔岩饵","note":"深坞部分熔岩池也使用此组"},{"name":"髓骨洞窟 · 西侧熔岩池","group":"Lava Marrow Left","pct":17.9,"bait":"熔岩饵","note":""},{"name":"阿特拉织巢 · 熔岩池","group":"Lava Marrow Weave","pct":13.6,"bait":"熔岩饵","note":""},{"name":"通用熔岩池","group":"Lava","pct":11.1,"bait":"熔岩饵","note":"分布于深坞、深渊、阿特拉织巢和远野部分岩浆池"},{"name":"深坞 · 上层","group":"Lava Dock High","pct":7.5,"bait":"熔岩饵","note":""}],"28":[{"name":"阿特拉织巢 · 熔岩池","group":"Lava Marrow Weave","pct":22.7,"bait":"熔岩饵","note":""},{"name":"深坞 · 中层","group":"Lava Dock Mid","pct":21.1,"bait":"熔岩饵","note":""},{"name":"深坞 · 下层","group":"Lava Dock Low","pct":14.3,"bait":"熔岩饵","note":"深渊部分熔岩池也使用此组"},{"name":"远野 · 西侧熔岩池","group":"Lava Fields Left","pct":13.9,"bait":"熔岩饵","note":""},{"name":"深坞 · 上层","group":"Lava Dock High","pct":12.5,"bait":"熔岩饵","note":""},{"name":"通用熔岩池","group":"Lava","pct":11.1,"bait":"熔岩饵","note":"分布于深坞、深渊、阿特拉织巢和远野部分岩浆池"},{"name":"髓骨洞窟 · 东侧熔岩池","group":"Lava Marrow Right","pct":8.3,"bait":"熔岩饵","note":"深坞部分熔岩池也使用此组"},{"name":"远野 · 东侧熔岩池","group":"Lava Fields Right","pct":4.8,"bait":"熔岩饵","note":""},{"name":"远野 · 中段熔岩池","group":"Lava Fields_Mid","pct":4.8,"bait":"熔岩饵","note":""},{"name":"髓骨洞窟 · 西侧熔岩池","group":"Lava Marrow Left","pct":3.6,"bait":"熔岩饵","note":""}],"29":[{"name":"深坞 · 下层","group":"Lava Dock Low","pct":28.6,"bait":"熔岩饵","note":"深渊部分熔岩池也使用此组"},{"name":"深坞 · 中层","group":"Lava Dock Mid","pct":13.2,"bait":"熔岩饵","note":""},{"name":"通用熔岩池","group":"Lava","pct":11.1,"bait":"熔岩饵","note":"分布于深坞、深渊、阿特拉织巢和远野部分岩浆池"},{"name":"阿特拉织巢 · 熔岩池","group":"Lava Marrow Weave","pct":4.5,"bait":"熔岩饵","note":""}],"30":[{"name":"深坞 · 下层","group":"Lava Dock Low","pct":28.6,"bait":"熔岩饵","note":"深渊部分熔岩池也使用此组"},{"name":"深坞 · 中层","group":"Lava Dock Mid","pct":26.3,"bait":"熔岩饵","note":""},{"name":"深坞 · 上层","group":"Lava Dock High","pct":20.0,"bait":"熔岩饵","note":""},{"name":"通用熔岩池","group":"Lava","pct":11.1,"bait":"熔岩饵","note":"分布于深坞、深渊、阿特拉织巢和远野部分岩浆池"},{"name":"远野 · 西侧熔岩池","group":"Lava Fields Left","pct":5.6,"bait":"熔岩饵","note":""}],"31":[{"name":"远野 · 东侧熔岩池","group":"Lava Fields Right","pct":23.8,"bait":"熔岩饵","note":""},{"name":"远野 · 中段熔岩池","group":"Lava Fields_Mid","pct":23.8,"bait":"熔岩饵","note":""},{"name":"远野 · 西侧熔岩池","group":"Lava Fields Left","pct":13.9,"bait":"熔岩饵","note":""},{"name":"通用熔岩池","group":"Lava","pct":11.1,"bait":"熔岩饵","note":"分布于深坞、深渊、阿特拉织巢和远野部分岩浆池"}],"32":[{"name":"远野 · 竞速洞穴","group":"Sprintmaster Cave","pct":55.6,"bait":"普通饵","note":""}],"33":[{"name":"灰沼 · 上层","group":"Greymoor High","pct":28.6,"bait":"普通饵","note":""},{"name":"灰沼 · 下层","group":"Greymoor Low","pct":26.7,"bait":"普通饵","note":""},{"name":"灰沼 · 鸦虫湖","group":"Greymoor Craw","pct":20.8,"bait":"普通饵","note":""},{"name":"火灵竹丛 · 灰沼侧","group":"Greymoor Wisp","pct":8.7,"bait":"普通饵","note":""}],"34":[{"name":"灰沼 · 下层","group":"Greymoor Low","pct":33.3,"bait":"普通饵","note":""},{"name":"灰沼 · 上层","group":"Greymoor High","pct":28.6,"bait":"普通饵","note":""},{"name":"灰沼 · 鸦虫审判庭","group":"Greymoor Craw Room","pct":20.8,"bait":"普通饵","note":""},{"name":"灰沼 · 鸦虫湖","group":"Greymoor Craw","pct":20.8,"bait":"普通饵","note":""}],"35":[{"name":"灰沼 · 鸦虫审判庭","group":"Greymoor Craw Room","pct":41.7,"bait":"普通饵","note":""},{"name":"灰沼 · 鸦虫湖","group":"Greymoor Craw","pct":41.7,"bait":"普通饵","note":""},{"name":"灰沼 · 下层","group":"Greymoor Low","pct":3.3,"bait":"普通饵","note":""}],"36":[{"name":"火灵竹丛 · 灰沼侧","group":"Greymoor Wisp","pct":43.5,"bait":"普通饵","note":""}],"37":[{"name":"壳木林 · 下层","group":"Shellwood Low","pct":37.0,"bait":"普通饵","note":""},{"name":"忆廊 · 壳木林展区","group":"Memorium Shellwood","pct":34.8,"bait":"普通饵","note":""},{"name":"壳木林 · 地下","group":"Shellwood Under","pct":34.5,"bait":"普通饵","note":""}],"38":[{"name":"壳木林 · 地下","group":"Shellwood Under","pct":34.5,"bait":"普通饵","note":""},{"name":"壳木林 · 上层","group":"Shellwood High","pct":28.6,"bait":"普通饵","note":""},{"name":"忆廊 · 壳木林展区","group":"Memorium Shellwood","pct":21.7,"bait":"普通饵","note":""},{"name":"壳木林 · 下层","group":"Shellwood Low","pct":7.4,"bait":"普通饵","note":""}],"39":[{"name":"壳木林 · 上层","group":"Shellwood High","pct":28.6,"bait":"普通饵","note":""},{"name":"壳木林 · 下层","group":"Shellwood Low","pct":18.5,"bait":"普通饵","note":""}],"40":[{"name":"阿特拉织巢 · 下层","group":"Moss Weave Low","pct":45.5,"bait":"普通饵","note":""},{"name":"腐汁泽 · 默格林织巢东池","group":"Swamp Bilewater Weavehome Salt","pct":36.4,"bait":"普通饵","note":""},{"name":"腐汁泽 · 默格林织巢西池","group":"Swamp Bilewater Weavehome","pct":34.5,"bait":"普通饵","note":""}],"41":[{"name":"高庭 · 塔楼上层","group":"Citadel Towers High","pct":30.3,"bait":"普通饵","note":""},{"name":"高庭 · 塔楼下层","group":"Citadel Towers Low","pct":28.6,"bait":"普通饵","note":""}],"42":[{"name":"高庭 · 塔楼上层","group":"Citadel Towers High","pct":24.2,"bait":"普通饵","note":""},{"name":"高庭 · 塔楼下层","group":"Citadel Towers Low","pct":8.6,"bait":"普通饵","note":""}],"43":[{"name":"圣堡工厂 · 大熔釜炉心","group":"Lava Cauldron Core","pct":29.4,"bait":"熔岩饵","note":""},{"name":"圣堡工厂 · 大熔釜","group":"Lava Cauldron","pct":13.2,"bait":"熔岩饵","note":""}],"44":[{"name":"圣堡工厂 · 大熔釜炉心","group":"Lava Cauldron Core","pct":29.4,"bait":"熔岩饵","note":""},{"name":"远野 · 东侧熔岩池","group":"Lava Fields Right","pct":23.8,"bait":"熔岩饵","note":""},{"name":"远野 · 中段熔岩池","group":"Lava Fields_Mid","pct":23.8,"bait":"熔岩饵","note":""},{"name":"圣堡工厂 · 大熔釜","group":"Lava Cauldron","pct":13.2,"bait":"熔岩饵","note":""}],"45":[{"name":"罪石牢狱","group":"Slab","pct":40.0,"bait":"普通饵","note":""}],"46":[{"name":"雪灵山 · 低处","group":"Peak Low","pct":45.5,"bait":"普通饵","note":""},{"name":"雪灵山 · 中段","group":"Peak Mid","pct":34.8,"bait":"普通饵","note":""},{"name":"雪灵山 · 冰晶脉窟","group":"Peak Core","pct":20.8,"bait":"普通饵","note":""},{"name":"雪灵山 · 高处","group":"Peak High","pct":11.8,"bait":"普通饵","note":""}],"47":[{"name":"雪灵山 · 高处","group":"Peak High","pct":39.2,"bait":"普通饵","note":""},{"name":"雪灵山 · 中段","group":"Peak Mid","pct":21.7,"bait":"普通饵","note":""},{"name":"雪灵山 · 冰晶脉窟","group":"Peak Core","pct":20.8,"bait":"普通饵","note":""},{"name":"雪灵山 · 低处","group":"Peak Low","pct":9.1,"bait":"普通饵","note":""}],"48":[{"name":"雪灵山 · 冰晶脉窟","group":"Peak Core","pct":41.7,"bait":"普通饵","note":""},{"name":"雪灵山 · 高处","group":"Peak High","pct":9.8,"bait":"普通饵","note":""}],"49":[{"name":"火灵竹丛 · 灰沼侧","group":"Greymoor Wisp","pct":34.8,"bait":"普通饵","note":""},{"name":"罪石牢狱","group":"Slab","pct":20.0,"bait":"普通饵","note":""},{"name":"忆廊 · 壳木林展区","group":"Memorium Shellwood","pct":17.4,"bait":"普通饵","note":""},{"name":"壳木林 · 地下","group":"Shellwood Under","pct":17.2,"bait":"普通饵","note":""},{"name":"阿特拉织巢 · 苔藓水池","group":"Moss Weave","pct":13.9,"bait":"普通饵","note":""},{"name":"壳木林 · 上层","group":"Shellwood High","pct":8.6,"bait":"普通饵","note":""},{"name":"灰沼 · 上层","group":"Greymoor High","pct":8.6,"bait":"普通饵","note":""},{"name":"壳木林 · 下层","group":"Shellwood Low","pct":7.4,"bait":"普通饵","note":""},{"name":"灰沼 · 下层","group":"Greymoor Low","pct":6.7,"bait":"普通饵","note":""},{"name":"罪途 · 下层","group":"Swamp Sinners Low","pct":6.1,"bait":"普通饵","note":""},{"name":"罪途 · 中层","group":"Swamp Sinners Mid","pct":3.6,"bait":"普通饵","note":""},{"name":"罪途 · 上层","group":"Swamp Sinners High","pct":2.9,"bait":"普通饵","note":"火灵竹丛部分污水池也使用此组"}],"50":[{"name":"罪途 · 下层","group":"Swamp Sinners Low","pct":30.3,"bait":"普通饵","note":""},{"name":"罪途 · 中层","group":"Swamp Sinners Mid","pct":28.6,"bait":"普通饵","note":""},{"name":"罪途 · 上层","group":"Swamp Sinners High","pct":23.5,"bait":"普通饵","note":"火灵竹丛部分污水池也使用此组"},{"name":"腐汁泽 · 下层","group":"Swamp Bilewater Low","pct":10.9,"bait":"普通饵","note":"纺络湾、罪途部分污水池也使用此组"}],"51":[{"name":"腐汁泽 · 下层","group":"Swamp Bilewater Low","pct":36.4,"bait":"普通饵","note":"纺络湾、罪途部分污水池也使用此组"},{"name":"腐汁泽 · 上层","group":"Swamp Bilewater High","pct":35.7,"bait":"普通饵","note":""},{"name":"腐汁泽 · 默格林织巢西池","group":"Swamp Bilewater Weavehome","pct":27.6,"bait":"普通饵","note":""},{"name":"腐汁泽 · 栏外","group":"Swamp Bilewater Pens Outer","pct":13.0,"bait":"普通饵","note":"纺络湾部分污水池也使用此组"}],"52":[{"name":"罪途 · 中层","group":"Swamp Sinners Mid","pct":35.7,"bait":"普通饵","note":""},{"name":"罪途 · 上层","group":"Swamp Sinners High","pct":29.4,"bait":"普通饵","note":"火灵竹丛部分污水池也使用此组"},{"name":"腐汁泽 · 栏外","group":"Swamp Bilewater Pens Outer","pct":21.7,"bait":"普通饵","note":"纺络湾部分污水池也使用此组"},{"name":"罪途 · 下层","group":"Swamp Sinners Low","pct":18.2,"bait":"普通饵","note":""},{"name":"腐汁泽 · 下层","group":"Swamp Bilewater Low","pct":18.2,"bait":"普通饵","note":"纺络湾、罪途部分污水池也使用此组"},{"name":"腐汁泽 · 上层","group":"Swamp Bilewater High","pct":17.9,"bait":"普通饵","note":""},{"name":"腐汁泽 · 默格林织巢西池","group":"Swamp Bilewater Weavehome","pct":17.2,"bait":"普通饵","note":""},{"name":"腐殖渠 · 下层","group":"Swamp Aqueduct Low","pct":12.5,"bait":"普通饵","note":""},{"name":"腐殖渠 · 上层","group":"Swamp Aqueduct High","pct":11.5,"bait":"普通饵","note":""}],"53":[{"name":"腐汁泽 · 栏内","group":"Swamp Bilewater Pens","pct":62.5,"bait":"普通饵","note":""},{"name":"腐汁泽 · 栏外","group":"Swamp Bilewater Pens Outer","pct":26.1,"bait":"普通饵","note":"纺络湾部分污水池也使用此组"}],"54":[{"name":"腐汁泽 · 上层","group":"Swamp Bilewater High","pct":14.3,"bait":"普通饵","note":""},{"name":"腐殖渠 · 下层","group":"Swamp Aqueduct Low","pct":8.3,"bait":"普通饵","note":""},{"name":"腐殖渠 · 上层","group":"Swamp Aqueduct High","pct":3.8,"bait":"普通饵","note":""},{"name":"腐汁泽 · 下层","group":"Swamp Bilewater Low","pct":1.8,"bait":"普通饵","note":"纺络湾、罪途部分污水池也使用此组"}],"55":[{"name":"腐殖渠 · 上层","group":"Swamp Aqueduct High","pct":38.5,"bait":"普通饵","note":""},{"name":"腐殖渠 · 下层","group":"Swamp Aqueduct Low","pct":33.3,"bait":"普通饵","note":""}],"56":[{"name":"腐殖渠 · 上层","group":"Swamp Aqueduct High","pct":23.1,"bait":"普通饵","note":""},{"name":"腐殖渠 · 下层","group":"Swamp Aqueduct Low","pct":20.8,"bait":"普通饵","note":""}],"57":[{"name":"苍湖 · 通往纺络湾的下降通道","group":"White Lake Descent","pct":40.0,"bait":"普通饵","note":""},{"name":"腐汁泽 · 沙克拉师父的洞外","group":"Shakra Master Cave Outer","pct":35.3,"bait":"普通饵","note":""},{"name":"远野 · 竞速洞穴","group":"Sprintmaster Cave","pct":27.8,"bait":"普通饵","note":""},{"name":"苍湖 · 蚤托邦","group":"White Lake","pct":22.7,"bait":"普通饵","note":""},{"name":"腐汁泽 · 沙克拉师父的洞内","group":"Shakra Master Cave","pct":11.1,"bait":"普通饵","note":""}],"58":[{"name":"苍湖 · 蚤托邦","group":"White Lake","pct":45.5,"bait":"普通饵","note":""},{"name":"苍湖 · 通往纺络湾的下降通道","group":"White Lake Descent","pct":20.0,"bait":"普通饵","note":""}],"59":[{"name":"腐汁泽 · 沙克拉师父的洞外","group":"Shakra Master Cave Outer","pct":35.3,"bait":"普通饵","note":""},{"name":"苍湖 · 通往纺络湾的下降通道","group":"White Lake Descent","pct":32.0,"bait":"普通饵","note":""},{"name":"腐汁泽 · 沙克拉师父的洞内","group":"Shakra Master Cave","pct":27.8,"bait":"普通饵","note":""},{"name":"苍湖 · 蚤托邦","group":"White Lake","pct":22.7,"bait":"普通饵","note":""}],"60":[{"name":"忆廊 · 翠庭展区","group":"Memorium Verdania","pct":47.6,"bait":"普通饵","note":""},{"name":"失落的翠庭","group":"Verdania","pct":35.7,"bait":"普通饵","note":"限可进入翠庭时"}]},"tools":{"Mosscreep Tool 1":{"name":"德鲁伊之眼"},"Mosscreep Tool 2":{"name":"德鲁伊双瞳"},"Poison Pouch":{"name":"花芯囊"},"White Ring":{"name":"织光仪"},"Revenge Crystal":{"name":"记忆晶石"},"Zap Imbuement":{"name":"伏特丝"},"Quick Sling":{"name":"速射索"},"Maggot Charm":{"name":"纯净花环"},"Deep Pearl":{"name":"深海珍珠"},"Weighted Anklet":{"name":"负重环带"},"Magnetite Dice":{"name":"磁石骰"}}};
 'use strict';
@@ -2769,7 +2874,7 @@ function render(){
  else if(tab==='appearance')body=Appearance.render();
  else if(tab==='pickups')body=Trail.render();
  else body=strip()+(tab==='abilities'?abilityUI():toolbar()+`<div id="cards" class="cards ${tab}"></div>`);
- app.innerHTML=hero()+tabs+'<section id="panel" data-panel="'+tab+'">'+body+'</section>';
+ app.innerHTML=hero()+SaveOptions.steelBar()+tabs+'<section id="panel" data-panel="'+tab+'">'+body+'</section>';
  renderTiles();
  if(tab==='pickups')Trail.mount();
  const active=$('.tabs .selected');
@@ -2827,8 +2932,20 @@ async function loadFile(f){
   if(f.size>Harbor.limit)throw Error('文件过大，请选择原生存档。');
   const bytes=new Uint8Array(await f.arrayBuffer()),save=Harbor.decode(bytes);
   const filename=/^user[1-4]\.dat$/i.test(f.name)?f.name.toLowerCase():'user'+([1,2,3,4].includes(save.p.profileID)?save.p.profileID:1)+'.dat';
+  if(save.steelOnly)return offerOldSteel(save,filename,bytes);
   discard(()=>attach(save,false,filename,bytes));
  }catch(e){show('无法载入',`<p>${esc(e.message)}</p>`,action('upload','','重新选择'))}
+}
+function offerOldSteel(save,filename,bytes){
+ // A recovery-only dialog never attaches the legacy slot to the full editor.
+ const next=clone(save.p);
+ SaveOptions.restore(next);
+ const copy=Harbor.encode(save,next);
+ show('恢复旧版钢魂碎档？','<p>'+esc(filename)+' · '+esc(save.p.version)+'</p><p>'+SaveOptions.restoreNote+
+  '</p><p>旧版存档仅支持本次恢复。退出游戏并备份原档后，再换入恢复副本。</p>',
+  B('备份原档','backupOld','','btn')+action('accept','','下载恢复副本'),'confirm');
+ modal.querySelector('[data-a="backupOld"]').onclick=()=>download(bytes,filename.slice(0,-4)+'-原始备份.dat');
+ acceptAction=()=>download(copy,filename);
 }
 function download(bytes,name){
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
@@ -2839,7 +2956,8 @@ function review(){
  const rows=items=>each(items,([k,a,b,group])=>`<div><b>${esc(k)}</b><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`+(group?`<details class="journalDiff"><summary>查看逐条改动</summary>${rows(group)}</details>`:''));
  const table=`<div class="changes"><div><b>修改项目</b><span>原值</span><strong>修改后</strong></div>${rows(pending)}</div>`;
  const note=sample?'示例仅供预览。导入自己的存档后可导出。':(Harbor.tested(p.version)?'':'版本 '+esc(p.version)+' 未实测，导出时将回读校验。')+'退出游戏并先备份原档。下载后请确认文件名与原存档槽位一致，再替换原文件。';
- show('核对修改 · '+pending.length+' 项',table+'<p>'+note+'</p>',sample?B('返回','close','','btn')+action('upload','','导入存档'):B('备份原档','backup','','btn')+action('save','',I('download')+'下载 '+esc(sourceName)),'review');
+ const locked=SaveOptions.canRecover(p)?'<p class="notice">此档仍处于钢魂死亡状态。需要继续游玩，请先恢复钢魂碎档。</p>':'';
+ show('核对修改 · '+pending.length+' 项',locked+table+'<p>'+note+'</p>',sample?B('返回','close','','btn')+action('upload','','导入存档'):B('备份原档','backup','','btn')+action('save','',I('download')+'下载 '+esc(sourceName)),'review');
 }
 function journalControls(t){
  if(!inEdit())return B('前往编辑器 '+I('right'),'jump','journal|'+t.id,'btn');
@@ -2980,14 +3098,17 @@ function handle(a,id){
  case 'unlockAll':
  if(!p)return askUpload();
  confirmBox('解锁全部能力',`<p>包含蓄力斩在内的 ${Stats.abilities.length} 项能力及 6 种丝技。风灵谣会影响伊娃相关剧情。</p>`,'确认解锁',()=>edit(q=>{Stats.abilities.forEach(x=>Stats.unlock(q,x.id));tools.filter(t=>t.type==='Skill').forEach(t=>Gear.addTool(q,t.id))},'已解锁全部能力与丝技'));break;
+ case 'restoreSteel':SaveOptions.recover();break;
+ case 'allLures':SaveOptions.grant();break;
  case 'fishAll':
  if(!p)return askUpload();
- confirmBox('一键获取全部 60 种','<p>鱼网将设为每种 1 只，已提交记录归零。需自己交任务。</p>','确认放入鱼网',()=>edit(allFish,'60 种已放入鱼网'));break;
+ confirmBox('一键获取全部 60 种','<p>鱼网将设为每种 1 只，已提交记录归零。需自己交任务，鱼饵可另行获取。</p>','确认放入鱼网',()=>edit(allFish,'60 种已放入鱼网'));break;
  case 'qty':{const el=$('#fishQty');if(el.value===''||!el.checkValidity())throw Error('请输入 0 至 99 的整数。');const v=Number(el.value);edit(q=>fishQty(q,id,v),'已调整鱼网');close();break}
  case 'review':review();break;
  case 'save':if(state&&!sample&&pending.length){const bytes=Harbor.encode(state,p);download(bytes,sourceName);close();toast('校验通过，已生成 '+sourceName)}break;
  case 'help':show('使用说明',`<h3>找到存档</h3><p>Windows 打开文件资源管理器，在地址栏粘贴以下路径，进入数字文件夹。</p><code>%USERPROFILE%\\AppData\\LocalLow\\Team Cherry\\Hollow Knight Silksong</code><p>选择 user1.dat 至 user4.dat。已测试 1.1.33339 和 ${Harbor.version}。其他版本按结构检查，导出时保留原版本并回读校验。</p>
  <h3>查看与修改</h3><p>图鉴可直接查询。导入后，两个页面会同步显示修改结果。点「预览并导出」核对改动，再下载新存档。</p>
+ <h3>钢魂碎档</h3><p>请勿清除槽位。导入仍在的碎档后，页面上方会出现「恢复钢魂碎档」。无法找回已删除的文件或回滚死亡掉落。</p>
  <h3>换入新档</h3><p>退出游戏，备份原档。确认下载文件的槽位数字与原档一致，去掉浏览器追加的 (1) 等后缀，再覆盖原文件。</p><small>试玩版 · 尚未经游戏内逐项验证。请保留可恢复的备份。</small>`);break;
  case 'credit':show('资料来源',`<p>图标及名称来自《空洞骑士：丝之歌》游戏资源，封面使用官方《悲恸之海》宣传图。版权归 Team Cherry 所有。</p><p>${link('Hollow Knight Wiki · 完成度','https://hollowknight.wiki/w/Completion_(Silksong)')}</p><p>${link('Hollow Knight Wiki · 猎人日志','https://hollowknight.wiki/w/Hunter%27s_Journal_(Silksong)')}</p><p>${link('Silksong Tracker · 纺络底图与物品线索','https://github.com/th3r3dfox/silksong-tracker')}</p><p>${link('Game Checklists · 悲恸之海地图', 'https://game-checklists.com/silksong/sea-of-sorrow.html')}</p><p>${link('Gamer Guides · 互动地图', 'https://www.gamerguides.com/hollow-knight-silksong/maps/pharloom')}</p><p>${link('RX 繁中游戏屋 · 简中猎人日志', 'https://rxtw.org/zh-cn/guides/hollow-knight-silksong/journal/')}</p><p>${link('游民星空 · 猎人日志图文攻略', 'https://www.gamersky.com/handbook/202509/2015609.shtml')}</p><p>${link('Game Checklists · 猎人日志', 'https://game-checklists.com/silksong/hunters-journal.html')}</p><p>${link('Game Checklists · 钓点地图','https://game-checklists.com/silksong/all-fish.html')}</p><p>${link('WindPlusFlower · 各钓点概率对照','https://windplusflower.github.io/silksong-fishing-tracker/')}</p><p>水生虫鱼池、收集记录与道具对应关系来自 1.1.33404 游戏数据。配装与收线数值参考小方糖星云的钓鱼一图流。</p><small>玩家自制，AI 辅助开发。外部地图和 Wiki 需联网查看。</small>`);break;
  }
