@@ -354,6 +354,8 @@ dialog.anglerDetail .qrow{margin:0 0 12px}
 }
 @media(max-width:395px){#desk .tabs img{display:none}#desk .tabs button{gap:0}.agBait{font-size:11px;padding:2px 5px}.agPeak{font-size:11px}}
 
+.checkScopes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.checkScopes .chip{white-space:nowrap}
 /* Hunter's Journal */
 .tile .journalAdjust{color:var(--dim);background:#152231;border-color:var(--line)}
 /* Keep the action next to a single search result, above the export bar. */
@@ -860,7 +862,7 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
     function field(fields, key) { check(fields.has(key), malformed); return fields.get(key); }
     // Keep the original source for all untouched values, including high precision numbers.
     function decode(bytes, verifyingRestore = false) {
-        var _a, _b, _c, _d;
+        var _a, _b, _c;
         const text = unpack(bytes);
         let root;
         try {
@@ -872,17 +874,20 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
         const p = root === null || root === void 0 ? void 0 : root.playerData;
         check(p && root.sceneData, '请使用游戏生成的原始存档。');
         check(typeof p.version === 'string' && p.version.trim() && p.version.length <= 80, '找不到有效的存档版本信息。请重新选择游戏生成的原档。');
-        // A dead pre-DLC slot cannot be loaded to migrate it. Keep these out of
-        // the editor and allow only the single verified Steel Soul change.
-        const steelOnly = /^1\.0\.\d+$/.test(p.version) && !Object.hasOwn(p, 'ReelbugsDeposited') &&
+        // A missing/uninitialised fishing ledger is independent of the base-game tables.
+        // Never fill it with an empty array: that would invent a submission history.
+        const ledger = p.ReelbugsDeposited;
+        const noLedger = ledger == null || (typeof ledger === 'object' && !Array.isArray(ledger) && !Object.keys(ledger).length);
+        const legacy = /^1\.0\.\d+$/.test(p.version);
+        const steelOnly = legacy && noLedger &&
             (p.permadeathMode === 2 || (verifyingRestore === true && p.permadeathMode === 1));
-        check(steelOnly || Array.isArray((_a = p.ReelbugsDeposited) === null || _a === void 0 ? void 0 : _a.savedData), '存档缺少水生虫记录。请在含《悲恸之海》的游戏中读档并保存一次。');
+        const readOnly = legacy && !steelOnly;
         const top = spans(text, 0), fields = spans(text, field(top, 'playerData')[0]);
         const tables = ['Collectables', 'Tools', 'ToolEquips', 'ReelbugsDeposited', 'QuestCompletionData'];
         for (const key of [...tables, 'EnemyJournalKillData']) {
-            if (steelOnly && key === 'ReelbugsDeposited')
+            if (noLedger && key === 'ReelbugsDeposited')
                 continue;
-            const a = key === 'EnemyJournalKillData' ? (_b = p[key]) === null || _b === void 0 ? void 0 : _b.list : (_c = p[key]) === null || _c === void 0 ? void 0 : _c.savedData;
+            const a = key === 'EnemyJournalKillData' ? (_a = p[key]) === null || _a === void 0 ? void 0 : _a.list : (_b = p[key]) === null || _b === void 0 ? void 0 : _b.savedData;
             check(Array.isArray(a) && a.every(d => {
                 const row = key === 'EnemyJournalKillData' ? d === null || d === void 0 ? void 0 : d.Record : d === null || d === void 0 ? void 0 : d.Data;
                 return typeof (d === null || d === void 0 ? void 0 : d.Name) === 'string' && row !== null && typeof row === 'object' && !Array.isArray(row);
@@ -899,18 +904,21 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
         check(p.ToolEquips.savedData.every(x => booleans(x.Data, ['IsUnlocked']) && (x.Data.Slots == null || Array.isArray(x.Data.Slots) && x.Data.Slots.every(slot))), malformed);
         check(p.ExtraToolEquips == null || Array.isArray(p.ExtraToolEquips.savedData) && p.ExtraToolEquips.savedData.every(x => slot(x === null || x === void 0 ? void 0 : x.Data)), malformed);
         check(p.Collectables.savedData.every(x => Number.isSafeInteger(x.Data.Amount)), malformed);
-        if (!steelOnly)
-            check(p.ReelbugsDeposited.savedData.every(x => typeof x.Data.IsDeposited === 'boolean'), malformed);
-        check(Array.isArray((_d = root.sceneData.persistentBools) === null || _d === void 0 ? void 0 : _d.serializedList) && root.sceneData.persistentBools.serializedList.every(x => x && typeof x === 'object'), malformed);
+        if (!noLedger)
+            check(ledger.savedData.every(x => typeof x.Data.IsDeposited === 'boolean'), malformed);
+        check(Array.isArray((_c = root.sceneData.persistentBools) === null || _c === void 0 ? void 0 : _c.serializedList) && root.sceneData.persistentBools.serializedList.every(x => x && typeof x === 'object'), malformed);
         const save = { p, scene: root.sceneData };
         if (steelOnly)
             save.steelOnly = true;
-        original.set(save, { text, fields, bytes, steelOnly });
+        if (readOnly)
+            save.readOnly = true;
+        original.set(save, { text, fields, bytes, steelOnly, readOnly, noLedger });
         return save;
     }
     function encode(save, next) {
         check(original.has(save), '请先读取原始存档。');
-        const { text, fields, bytes, steelOnly } = original.get(save);
+        const { text, fields, bytes, steelOnly, readOnly, noLedger } = original.get(save);
+        check(!readOnly, '旧版存档仅支持查看和查漏。请在新版游戏中保存后重新导入。');
         const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
         const patches = [];
         function compare(before, after, start, end) {
@@ -934,6 +942,11 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
         }
         const was = save.p;
         check(next.version === was.version, '不能修改存档版本号。');
+        if (noLedger) {
+            const catches = q => q.Collectables.savedData.filter(r => r.Name.startsWith('Reelbug ') && r.Name !== 'Reelbug Memento');
+            check(same(catches(was), catches(next)) && ['ReelbugsDeposited', 'hasLavaLure', 'HasLocketLure', 'LinecasterToolState']
+                .every(k => same(was[k], next[k])), '存档暂无钓鱼记录，不能修改鱼网或鱼饵。');
+        }
         if (steelOnly)
             check(same({ ...was, permadeathMode: next.permadeathMode }, next), '旧版碎档仅支持恢复钢魂。');
         if (was.permadeathMode !== next.permadeathMode) {
@@ -1422,18 +1435,21 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
     const progressFields = fields.filter(f => !['geo', 'ShellShards'].includes(f.id));
     // Mirror PlayerData.CountGameCompletion. Count each boolean independently
     // even if its prerequisite is absent in a manually edited save.
-    function breakdown(p) {
+    // Base-only is a view of the checklist. Save updates always use the full score.
+    function breakdown(p, baseOnly = false) {
         const gear = globalThis.Gear;
+        const toolsMax = gear.toolMax - (baseOnly ? new Set(gear.tools.filter(t => t.group && t.dlc).map(t => t.group)).size : 0);
+        const crestsMax = gear.crestMax - (baseOnly ? gear.crests.filter(t => t.dlc).length : 0);
         return [
-            { id: 'tools', name: '工具与灵丝技能', have: gear.toolPoints(p), max: gear.toolMax },
-            { id: 'crests', name: '纹章', have: gear.crestPoints(p), max: gear.crestMax },
-            { id: 'Seafarer_v2', name: '远航者纹章进化', have: +!!p.upgradedSeafarerCrest, max: 1 },
+            { id: 'tools', name: '工具与灵丝技能', have: baseOnly ? toolsMax - gear.missingTools(p).filter(t => !t.dlc).length : gear.toolPoints(p), max: toolsMax },
+            { id: 'crests', name: '纹章', have: baseOnly ? Math.max(0, crestsMax - gear.missingCrests(p).filter(c => !c.dlc).length) : gear.crestPoints(p), max: crestsMax },
+            ...(baseOnly ? [] : [{ id: 'Seafarer_v2', name: '远航者纹章进化', have: +!!p.upgradedSeafarerCrest, max: 1 }]),
             { id: 'abilities', name: '能力', have: abilityPoints.filter(a => p[a.id]).length, max: abilityPoints.length },
             ...progressFields.map(f => ({ id: f.id, name: f.name, have: num(p[f.id], f.min) - f.min, max: f.normal - f.min })),
             { id: 'White Flower', name: '永绽花', have: +hasFlower(p), max: 1 }
         ];
     }
-    function missing(p) {
+    function missing(p, baseOnly = false) {
         const gear = globalThis.Gear;
         const result = [];
         const add = (kind, group, { id, name }, points = 1) => result.push({ kind, group, id, name, points });
@@ -1446,16 +1462,18 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
             if (!p[a.id])
                 add('ability', '能力', a);
         for (const t of gear.missingTools(p))
-            add('tool', '工具与灵丝技能', t);
+            if (!baseOnly || !t.dlc)
+                add('tool', '工具与灵丝技能', t);
         for (const c of gear.missingCrests(p))
-            add('crest', '纹章', { id: c.base, name: c.name });
-        if (!p.upgradedSeafarerCrest)
+            if (!baseOnly || !c.dlc)
+                add('crest', '纹章', { id: c.base, name: c.name });
+        if (!baseOnly && !p.upgradedSeafarerCrest)
             add('crest', '纹章', { id: 'Seafarer_v2', name: '远航者纹章进化' });
         if (!hasFlower(p))
             add('item', '物品', { id: 'White Flower', name: '永绽花' });
         return result;
     }
-    const total = p => breakdown(p).reduce((sum, row) => sum + row.have, 0);
+    const total = (p, baseOnly = false) => breakdown(p, baseOnly).reduce((sum, row) => sum + row.have, 0);
     const sync = p => set(p, cache.id, total(p));
     globalThis.Stats = { fields, cache, abilities, set, limit, has, unlock, breakdown, missing, total, sync };
 })();
@@ -1811,10 +1829,14 @@ const DB={"book":{"Silk Spear":{"area":"苔栖乡","hint":"在编织者遗迹中
 'use strict';
 const clone = o => JSON.parse(JSON.stringify(o));
 const knownFish = new Set(DB.fish.map(x => x.id)), fishRows = p => p.Collectables.savedData.filter(x => x.Name.startsWith('Reelbug ') && x.Name !== 'Reelbug Memento');
-const readEntry = (p, key, id) => { var _a, _b; return (_b = (_a = p === null || p === void 0 ? void 0 : p[key]) === null || _a === void 0 ? void 0 : _a.savedData.find(x => x.Name === id)) === null || _b === void 0 ? void 0 : _b.Data; };
+const readEntry = (p, key, id) => { var _a, _b, _c; return (_c = (_b = (_a = p === null || p === void 0 ? void 0 : p[key]) === null || _a === void 0 ? void 0 : _a.savedData) === null || _b === void 0 ? void 0 : _b.find(x => x.Name === id)) === null || _c === void 0 ? void 0 : _c.Data; };
+const hasFishLedger = q => { var _a; return Array.isArray((_a = q === null || q === void 0 ? void 0 : q.ReelbugsDeposited) === null || _a === void 0 ? void 0 : _a.savedData); };
+const noFishNote = '存档暂无钓鱼记录，鱼网和鱼饵暂不可编辑。';
 const inNet = (p, id) => { var _a; return ((_a = readEntry(p, 'Collectables', id)) === null || _a === void 0 ? void 0 : _a.Amount) || 0; }, deposited = (p, id) => { var _a; return ((_a = readEntry(p, 'ReelbugsDeposited', id)) === null || _a === void 0 ? void 0 : _a.IsDeposited) === true; };
 const netCount = p => fishRows(p).reduce((a, r) => a + r.Data.Amount, 0);
 function fishQty(p, id, n) {
+    if (!hasFishLedger(p))
+        throw Error(noFishNote);
     if (!knownFish.has(id) || !Number.isSafeInteger(n) || n < 0 || n > 99)
         throw Error('数量应为 0 至 99 的整数。');
     if (netCount(p) - inNet(p, id) + n > 99)
@@ -1826,6 +1848,8 @@ function fishQty(p, id, n) {
         d.Amount = n;
 }
 function allFish(p) {
+    if (!hasFishLedger(p))
+        throw Error(noFishNote);
     if (knownFish.size !== 60)
         throw Error('水生虫图鉴数据不完整。');
     const rest = fishRows(p).filter(v => !knownFish.has(v.Name)).reduce((a, r) => a + r.Data.Amount, 0);
@@ -1978,6 +2002,8 @@ const strikeKey = 'abilities|' + strike.id;
 const groupImg = (key, t, cls = '') => key === 'collect' ? CollUI.ico(t, cls) : key === 'frags' ? img('stats', t.type === 'mask' ? 'heartPieces' : 'silkSpoolParts', cls) : img(key, t.id, cls);
 const navBtn = (id, icon, label) => B(I(icon) + label, 'mode', id, mode === id ? 'current' : '', mode === id ? 'aria-current="page"' : '');
 let state = null, p = null, mode = 'guide', tab = 'tools', last = { guide: 'tools', edit: 'stats' }, category = 'all', filter = 'all', query = '', sample = false, historyList = [], manual = false, sourceName = '', raw = null, pending = [], lastView = [], sheet = '';
+let baseOnly = false;
+const oldNote = '这份旧版存档可以查漏。需要编辑时，请用新版游戏保存进度，再导入对应的 user1.dat 至 user4.dat。';
 const action = (a, id, txt) => B(txt, a, id, 'btn primary');
 const versionNote = '<span class="small">自动检查存档兼容性</span>';
 function hero() {
@@ -1989,7 +2015,7 @@ function hero() {
     const j = journalInfo(p), score = Stats.total(p);
     return `<section class="hero compact"><div class="cover"></div><div class="intro"><div class="eyebrow"><i></i>${sample ? '示例存档　·　仅供体验' : esc(sourceName) + '　·　' + SaveOptions.modeName(p)}</div>
  <div class="overview">${each([['游戏计分', score + '%', 'check'], ['工具计分', Gear.toolPoints(p) + ' / ' + Gear.toolMax, 'tools'], ['纹章', Gear.crests.filter(c => Gear.hasCrest(p, c.id)).length + ' / 8', 'crests'], ['日志研究', j.have + ' / ' + j.max, 'journal']], ([key, v, target]) => B(`<b>${v}</b><span>${key}</span>`, 'overview', target))}</div>
- <div class="support">${sample ? '示例修改不会导出' : ('版本 ' + esc(p.version) + (Harbor.tested(p.version) ? '' : ' · 结构已验证'))}<span>·</span>${B('更换存档', 'upload') + (!sample ? B('备份原档', 'backup') : '') + B('关闭存档', 'leave')}</div></div></section>`;
+ <div class="support">${sample ? '示例修改不会导出' : ('版本 ' + esc(p.version) + ((state === null || state === void 0 ? void 0 : state.readOnly) ? ' · 仅查漏' : Harbor.tested(p.version) ? '' : ' · 结构已验证'))}<span>·</span>${B('更换存档', 'upload') + (!sample ? B('备份原档', 'backup') : '') + B('关闭存档', 'leave')}</div></div></section>`;
 }
 function progress(a, b) { return `<div class="bar"><i style="width:${Math.min(100, 100 * a / Math.max(1, b))}%"></i></div>`; }
 function strip() {
@@ -2017,6 +2043,8 @@ function strip() {
     else if (tab === 'fish') {
         if (inEdit())
             return SaveOptions.fishPanel();
+        if (p && !hasFishLedger(p))
+            return Angler.bar('暂无提交记录 · 可查阅钓点和鱼饵');
         txt = p ? '鱼网 ' + netCount(p) + ' / 99　·　已提交 ' + DB.fish.filter(t => deposited(p, t.id)).length + ' 种' : '';
     }
     else if (tab === 'frags' && p) {
@@ -2040,6 +2068,10 @@ function toolbar() {
     const chips = filters ? each(Object.entries(filters), ([id, name]) => B(`${['Red', 'Blue', 'Yellow'].includes(id) ? '<i class="dot ' + id + '"></i>' : ''}${name}`, 'cat', id, 'chip ' + (category === id ? 'on' : ''))) : '<h2>' + ((_a = atlasTabs[tab]) === null || _a === void 0 ? void 0 : _a[0]) + '</h2>';
     if (tab === 'charts' && p && ChartBook.list.some(t => ChartBook.value(p, t.id) === null))
         opts.unknown = '待核实';
+    if (tab === 'fish' && p && !hasFishLedger(p)) {
+        delete opts.missing;
+        delete opts.done;
+    }
     const hint = ({ charts: '搜索地图、地点或商人', journal: '搜索敌人', crests: '搜索纹章', fish: '搜索鱼、钓点或道具', collect: '搜索忆痕、搜集物或地点', tools: '搜索工具、丝技或地点', frags: '搜索碎片或地点' })[tab];
     return `<div class="toolbar"><div class="filters">${chips}</div><span id="count"></span><div class="searches">${p ? `<select id="filter" aria-label="筛选收集状态">${each(Object.entries(opts), ([k, v]) => `<option value="${esc(k)}" ${k === filter ? 'selected' : ''}>${v}</option>`)}</select>` : ''}
  <label class="search">${I('search')}<input id="query" type="search" aria-label="${hint}" placeholder="${hint}" value="${esc(query)}"></label></div></div>`;
@@ -2069,6 +2101,8 @@ function status(key, t) {
         return CollUI.stat(p, t).label;
     if (key === 'journal')
         return has ? '已研究' : Journal.visible(p, t.id) ? '已发现' : '未发现';
+    if (key === 'fish' && !hasFishLedger(p))
+        return inNet(p, t.id) ? '网中 ×' + inNet(p, t.id) : '';
     if (key === 'fish')
         return [inNet(p, t.id) ? '网中 ×' + inNet(p, t.id) : '', deposited(p, t.id) ? '已提交' : ''].filter(Boolean).join(' · ') || '未收集';
     if (key === 'frags')
@@ -2117,7 +2151,7 @@ function grantButton(key, t) {
     if (key === 'journal')
         return Journal.done(p, t.id) ? B('调整进度', 'detail', t.id, 'get journalAdjust') : B(I('check') + '完成此条', p ? 'journalFinish' : 'need', t.id, 'get');
     if (key === 'fish')
-        return B('调整数量', 'detail', t.id, 'get');
+        return p && !hasFishLedger(p) ? '' : B('调整数量', 'detail', t.id, 'get');
     if (key === 'collect')
         return CollUI.button(t);
     if (key === 'charts')
@@ -2173,7 +2207,7 @@ function card(t) {
         const count = Journal.kills(p, t.id);
         sub = p ? `${count} / ${t.target}${count && !isDone ? '　差 ' + (t.target - count) : ''}${progress(count, t.target)}` : '研究目标　' + t.target;
     }
-    const marker = p ? `<span class="status ${isDone ? 'ok' : ''}">${isDone ? I('check') : ''}${esc(label)}</span>` : '';
+    const marker = p && label ? `<span class="status ${isDone ? 'ok' : ''}">${isDone ? I('check') : ''}${esc(label)}</span>` : '';
     if (k === 'frags')
         return B(`${groupImg(k, t)}<span class="fragInfo"><b>${t.name}　·　${t.area}</b><small>${t.hint}</small></span>${marker}${I('right')}`, 'detail', t.id, 'fragment');
     return `<article class="tile ${tone} ${isDone ? 'owned' : ''}"><button class="face" data-a="detail" data-id="${esc(t.id)}">
@@ -2217,8 +2251,9 @@ function abilityUI() {
     return `${strikeCard()}<div class="abilities">${each(Stats.abilities.filter(t => t.id !== strike.id), t => `<article>${img('abilities', t.id)}<div><b>${t.name}</b><small>${esc(t.hint)}</small></div>${grantButton('abilities', t)}</article>`)}</div><div class="section-title"><h2>丝技</h2></div><div class="abilities">${each(tools.filter(t => t.type === 'Skill'), t => `<article>${img('tools', t.id)}<div>${B('<b>' + esc(t.name) + '</b>' + I('map'), 'miss', 'tools|' + t.id, 'skillMap', 'aria-label="查看' + esc(t.name) + '的获取地点"')}</div>${grantButton('tools', t)}</article>`)}</div>`;
 }
 function completionUI() {
-    const rows = Stats.breakdown(p || preview().p), missing = p ? Stats.missing(p) : [], excess = rows.reduce((a, r) => a + Math.max(0, r.have - r.max), 0);
-    return `<div class="section-title"><h2>完成度查漏</h2><div class="small">本体 100%　·　悲恸之海 +7%</div></div>
+    const rows = Stats.breakdown(p || preview().p, baseOnly), missing = p ? Stats.missing(p, baseOnly) : [], excess = rows.reduce((a, r) => a + Math.max(0, r.have - r.max), 0);
+    const scopes = p ? '<div class="filters checkScopes">' + each([[true, '仅本体', 'base'], [false, '含 DLC', 'all']], ([base, label, id]) => B(label + ' ' + Stats.total(p, base) + ' / ' + (base ? 100 : 107) + '%', 'checkScope', id, 'chip' + (base === baseOnly ? ' on' : ''), 'aria-pressed="' + (base === baseOnly) + '"')) + '</div>' : '';
+    return `<div class="section-title"><h2>完成度查漏</h2><div class="small">本体 100%　·　悲恸之海 +7%</div></div>${scopes}
  <section class="breakdown">${each(rows, r => B(`<div><b>${r.name}</b><span>${p ? r.have + ' / ' : ''}${r.max}%</span></div>${progress(p ? r.have : 0, r.max)}`, 'breakdown', r.id, 'break'))}</section>
  ${!p ? '' : `<div class="section-title"><h2>待补项目</h2><span>${missing.reduce((a, x) => a + x.points, 0)} 个百分点</span></div>
  ${excess ? `<div class="notice">超出常规上限的属性额外计入 ${excess}%。实际缺项仍按物品和升级记录列出。</div>` : ''}
@@ -3163,7 +3198,7 @@ const BASIC_LURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGUAAACICAYAAA
 // Lure unlocks, current lure, catches, and the mansion quest are independent.
 const SaveOptions = (() => {
     const lures = [['hasLavaLure', '熔岩饵'], ['HasLocketLure', '蓝血饵']];
-    const valid = q => lures.every(([k]) => typeof (q === null || q === void 0 ? void 0 : q[k]) === 'boolean');
+    const valid = q => hasFishLedger(q) && lures.every(([k]) => typeof (q === null || q === void 0 ? void 0 : q[k]) === 'boolean');
     const complete = q => lures.every(([k]) => (q === null || q === void 0 ? void 0 : q[k]) === true);
     const canRecover = q => (q === null || q === void 0 ? void 0 : q.permadeathMode) === 2;
     const restoreNote = '仅解除死亡锁定，保留钢魂模式和存档中的进度。死亡掉落不会回滚。';
@@ -3196,6 +3231,8 @@ const SaveOptions = (() => {
         confirmBox('恢复钢魂碎档？', '<p>' + restoreNote + '</p><p>请先备份原档，避免在游戏里清除这个槽位。</p>', '确认恢复', () => edit(restore, '已解除死亡锁定，请预览并导出', true));
     }
     function fishPanel() {
+        if (p && !hasFishLedger(p))
+            return '<section class="strip">' + noFishNote + '</section>';
         const rod = Gear.tool(p, 'Linecaster'), ok = valid(p), done = ok && complete(p);
         const icons = [['', '普通饵'], ...lures].map(([k, label]) => {
             const on = k ? (p === null || p === void 0 ? void 0 : p[k]) === true : rod;
@@ -3457,6 +3494,12 @@ function render() {
     renderDock();
 }
 function renderDock() {
+    if (state === null || state === void 0 ? void 0 : state.readOnly) {
+        pending = [];
+        document.body.classList.remove('docked');
+        $('#dock').innerHTML = '';
+        return;
+    }
     pending = p ? edits(state.p, p) : [];
     const dock = $('#dock'), showDock = p && (inEdit() || pending.length);
     document.body.classList.toggle('docked', !!showDock);
@@ -3473,6 +3516,10 @@ function renderDock() {
  ${B((sample ? I('list') + '查看改动' : I('download') + '预览并导出'), 'review', '', 'btn primary', pending.length ? '' : 'disabled')}</div>`;
 }
 function go(m, k, focus = false) {
+    if (m === 'edit' && (state === null || state === void 0 ? void 0 : state.readOnly)) {
+        show('旧版存档仅供查漏', '<p>' + oldNote + '</p>', action('upload', '', '更换存档'));
+        return;
+    }
     close();
     last[mode] = tab;
     mode = m;
@@ -3488,6 +3535,8 @@ function go(m, k, focus = false) {
 function edit(fn, label, noSync = false, lazy = false) {
     if (!p)
         return askUpload();
+    if (state === null || state === void 0 ? void 0 : state.readOnly)
+        throw Error(oldNote);
     const q = clone(p), score = Stats.total(p);
     Gear.inherit(p, q);
     fn(q);
@@ -3523,6 +3572,11 @@ function edit(fn, label, noSync = false, lazy = false) {
 }
 function attach(newState, test = false, filename = '', bytes = null) {
     Trail.reset();
+    baseOnly = !!newState.readOnly || !hasFishLedger(newState.p);
+    if (newState.readOnly) {
+        mode = 'guide';
+        tab = last.guide = 'check';
+    }
     close();
     state = newState;
     p = clone(newState.p);
@@ -3670,7 +3724,7 @@ function detail(k, id, step = 0) {
     }
     else if (k === 'fish') {
         body = Angler.fish(t.num, label);
-        if (inEdit() && p) {
+        if (inEdit() && hasFishLedger(p)) {
             body = `<label class="qrow">鱼网数量<input id="fishQty" value="${inNet(p, id)}" inputmode="numeric" type="number" min="0" max="99"></label>` + body;
             ctrl = action('qty', id, '确认数量');
         }
@@ -3683,6 +3737,8 @@ function detail(k, id, step = 0) {
     if (showNav)
         ctrl = B(I('left'), 'prev', id, 'btn', 'aria-label="上一项"') + B(I('right'), 'next', id, 'btn', 'aria-label="下一项"') + ctrl;
     const hasMap = isStrike || ['tools', 'crests', 'frags', 'collect', 'charts'].includes(k);
+    if (state === null || state === void 0 ? void 0 : state.readOnly)
+        ctrl = '';
     const title = (k === 'frags' || k === 'fish' ? groupImg(k, t) : '') + esc(name);
     show(title, hasMap || k === 'fish' ? body : `<div class="detail-art ${t.type || k}">${groupImg(k, t)}<span>${esc(label || t.en || (x === null || x === void 0 ? void 0 : x.en) || '')}</span></div>${body}`, ctrl, 'detail');
     if (k === 'fish')
@@ -3730,6 +3786,12 @@ function handle(a, id) {
         case 'overview':
             go('guide', id, true);
             break;
+        case 'checkScope':
+            if (p && tab === 'check' && !editMode) {
+                baseOnly = id === 'base';
+                render();
+            }
+            break;
         case 'cat':
             category = id;
             document.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.id === id));
@@ -3759,7 +3821,8 @@ function handle(a, id) {
         }
         case 'jump':
             go('edit', key);
-            detail(key, item);
+            if (!(state === null || state === void 0 ? void 0 : state.readOnly))
+                detail(key, item);
             break;
         case 'breakdown':
             if (['tools', 'crests', 'abilities'].includes(id)) {
@@ -3790,7 +3853,7 @@ function handle(a, id) {
             }
             {
                 const f = Stats.fields.find(q => q.id === id);
-                show(f.name, '<p>' + esc(f.hint) + '</p><p>常规上限 ' + f.normal + '</p>', B('前往属性与强化', 'gotoStats', '', 'btn'));
+                show(f.name, '<p>' + esc(f.hint) + '</p><p>常规上限 ' + f.normal + '</p>', (state === null || state === void 0 ? void 0 : state.readOnly) ? '' : B('前往属性与强化', 'gotoStats', '', 'btn'));
                 break;
             }
         case 'miss':
@@ -3813,13 +3876,13 @@ function handle(a, id) {
             $('#file').click();
             break;
         case 'account':
-            show(sample ? '示例存档' : esc(sourceName), `<p>${sample ? '可试用所有编辑操作，示例档仅供预览。' : '存档版本 ' + esc(p.version) + ' · ' + (Harbor.tested(p.version) ? '已测试读写' : '结构检查通过，游戏内效果未验证') + '。'}</p>`, B('关闭存档', 'leave', '', 'btn') + (sample ? '' : B('备份原档', 'backup', '', 'btn')) + action('upload', '', '更换存档'));
+            show(sample ? '示例存档' : esc(sourceName), `<p>${(state === null || state === void 0 ? void 0 : state.readOnly) ? oldNote : sample ? '可试用所有编辑操作，示例档仅供预览。' : '存档版本 ' + esc(p.version) + ' · ' + (Harbor.tested(p.version) ? '已测试读写' : '结构检查通过，游戏内效果未验证') + '。'}</p>`, B('关闭存档', 'leave', '', 'btn') + (sample ? '' : B('备份原档', 'backup', '', 'btn')) + action('upload', '', '更换存档'));
             break;
         case 'collectSet':
             CollUI.set(id);
             break;
         case 'leave':
-            discard(() => { close(); p = state = raw = null; manual = sample = false; historyList = []; sourceName = ''; resetFilter(); render(); });
+            discard(() => { close(); p = state = raw = null; manual = sample = baseOnly = false; historyList = []; sourceName = ''; resetFilter(); render(); });
             break;
         case 'backup':
             if (raw && !sample)
@@ -3923,6 +3986,8 @@ function handle(a, id) {
         case 'fishAll':
             if (!p)
                 return askUpload();
+            if (!hasFishLedger(p))
+                throw Error(noFishNote);
             confirmBox('一键获取全部 60 种', '<p>鱼网将设为每种 1 只，已提交记录归零。需自己交任务，鱼饵可另行获取。</p>', '确认放入鱼网', () => edit(allFish, '60 种已放入鱼网'));
             break;
         case 'qty': {

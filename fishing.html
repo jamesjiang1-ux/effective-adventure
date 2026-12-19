@@ -294,6 +294,8 @@ dialog.anglerDetail .qrow{margin:0 0 12px}
 }
 @media(max-width:395px){#desk .tabs img{display:none}#desk .tabs button{gap:0}.agBait{font-size:11px;padding:2px 5px}.agPeak{font-size:11px}}
 
+.checkScopes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.checkScopes .chip{white-space:nowrap}
 #bootStatus{display:block;width:90%;max-width:720px;margin:42px auto;padding:22px 14px;text-align:center;color:#e6d4ac;font-size:15px;line-height:1.8}
 #bootRetry{margin-left:10px;color:#b7d7ff;text-decoration:underline}
 #bootRetry[hidden],#compatBackdrop[hidden],dialog[data-fallback]:not([open]){display:none!important}
@@ -677,7 +679,7 @@ dialog.anglerDetail .qrow{margin:0 0 12px}
         check(p && typeof p.version === 'string' && data.sceneData && Array.isArray((_a = p.Collectables) === null || _a === void 0 ? void 0 : _a.savedData) &&
             Array.isArray((_b = p.Tools) === null || _b === void 0 ? void 0 : _b.savedData) && Array.isArray((_c = p.QuestCompletionData) === null || _c === void 0 ? void 0 : _c.savedData), '未识别到《丝之歌》存档结构，请检查所选文件。');
         check(Array.isArray((_d = p.ReelbugsDeposited) === null || _d === void 0 ? void 0 : _d.savedData) && typeof p.hasLavaLure === 'boolean' &&
-            typeof p.HasLocketLure === 'boolean' && Number.isInteger(p.LinecasterToolState), '这份存档缺少钓鱼数据。请先用支持钓鱼的新版游戏载入存档并保存一次。');
+            typeof p.HasLocketLure === 'boolean' && Number.isInteger(p.LinecasterToolState), '这份存档暂无完整钓鱼记录。查本体完成度请到「纺络手记」导入，无需先进入 DLC。');
         const positions = locate(text);
         const items = p.Collectables.savedData, ledger = p.ReelbugsDeposited.savedData;
         const warnings = [], quantities = Object.fromEntries(codes.map(code => [code, 0]));
@@ -1310,7 +1312,8 @@ async function loadFile(file) {
         leaveGuard(swap);
     }
     catch (e) {
-        dialog('error', '未能读取存档', warning(esc(e.message)), B('使用说明', 'help', 'help') + B('重新选择', 'import', 'upload', 'btn gold'));
+        const home = e.message.includes('查本体完成度') ? '<a class="btn" href="index.html" target="_blank" rel="noopener">打开纺络手记</a>' : B('使用说明', 'help', 'help');
+        dialog('error', '未能读取存档', warning(esc(e.message)), home + B('重新选择', 'import', 'upload', 'btn gold'));
     }
     finally {
         busy = false;
